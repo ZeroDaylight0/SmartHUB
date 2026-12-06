@@ -1,0 +1,7 @@
+web/node_modules/
+web/dist/
+SmartHub.exe
+smarthub.config.json
+smarthub.discovery.json
+smarthub.log
+backups/

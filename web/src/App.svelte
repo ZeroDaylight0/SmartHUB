@@ -1,0 +1,175 @@
+<script>
+  import { onMount } from 'svelte';
+  import { app, loadConfig, connectEvents } from './lib/store.svelte.js';
+  import Icon from './components/Icon.svelte';
+  import Dashboard from './components/Dashboard.svelte';
+  import Explorer from './components/Explorer.svelte';
+  import Discovery from './components/Discovery.svelte';
+  import Wizard from './components/Wizard.svelte';
+  import Settings from './components/Settings.svelte';
+  import Toasts from './components/Toasts.svelte';
+
+  let collapsed = $state(localStorage.getItem('sh.nav') === 'min');
+  let opened = $state({}); // services whose iframe was opened once (kept alive)
+  let ready = $state(false);
+  let error = $state('');
+
+  const main = [
+    { id: 'dashboard', label: 'Дашборд', icon: 'dashboard' },
+    { id: 'explorer', label: 'MQTT Explorer', icon: 'tree' },
+    { id: 'discovery', label: 'Автообнаружение', icon: 'radar' },
+    { id: 'wizard', label: 'Автодобавление', icon: 'plusBox' },
+  ];
+
+  const services = $derived((app.config?.services || []).filter((s) => s.url));
+
+  function go(id) {
+    app.view = id;
+    if (id.startsWith('svc:')) opened[id] = true;
+    location.hash = id;
+  }
+
+  function svcUrl(s) {
+    const port = app.proxies?.[s.id];
+    return port ? `http://${location.hostname}:${port}/` : s.url;
+  }
+
+  function toggleNav() {
+    collapsed = !collapsed;
+    localStorage.setItem('sh.nav', collapsed ? 'min' : 'full');
+  }
+
+  onMount(async () => {
+    try {
+      await loadConfig();
+      connectEvents();
+      const h = decodeURIComponent(location.hash.slice(1));
+      if (h) go(h);
+      ready = true;
+    } catch (e) {
+      error = e.message;
+    }
+  });
+</script>
+
+<div class="shell" class:collapsed>
+  <aside class="nav">
+    <div class="brand">
+      <div class="logo"><Icon name="zap" size={16} stroke={2.2} /></div>
+      {#if !collapsed}<span>SmartHub</span>{/if}
+      <button class="btn ghost sm icon collapse" title="Свернуть панель" onclick={toggleNav}>
+        <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} size={14} />
+      </button>
+    </div>
+
+    <nav>
+      {#each main as m}
+        <button class="item" class:active={app.view === m.id} onclick={() => go(m.id)} title={m.label}>
+          <Icon name={m.icon} size={18} />
+          {#if !collapsed}<span>{m.label}</span>{/if}
+        </button>
+      {/each}
+
+      {#if services.length}
+        <div class="sect">{collapsed ? '' : 'Сервисы'}</div>
+        {#each services as s}
+          <button class="item" class:active={app.view === 'svc:' + s.id} onclick={() => go('svc:' + s.id)} title={s.name}>
+            <Icon name={s.icon || 'globe'} size={18} />
+            {#if !collapsed}<span>{s.name}</span>{/if}
+            {#if opened['svc:' + s.id] && !collapsed}<span class="live"></span>{/if}
+          </button>
+        {/each}
+      {/if}
+    </nav>
+
+    <div class="bottom">
+      <div class="status" title="Состояние подключений">
+        <span class="dot {app.mqtt ? 'ok' : 'err'}"></span>
+        {#if !collapsed}<span>MQTT</span><span class="faint mono">{app.rate}/с</span>{/if}
+      </div>
+      <div class="status">
+        <span class="dot {app.openhab ? 'ok' : 'err'}"></span>
+        {#if !collapsed}<span>openHAB</span>{/if}
+      </div>
+      <button class="item" class:active={app.view === 'settings'} onclick={() => go('settings')} title="Настройки">
+        <Icon name="settings" size={18} />
+        {#if !collapsed}<span>Настройки</span>{/if}
+      </button>
+    </div>
+  </aside>
+
+  <main>
+    {#if error}
+      <div class="empty"><Icon name="warning" size={28} /> Не удалось запустить: {error}</div>
+    {:else if ready}
+      {#if app.view === 'dashboard'}<Dashboard />
+      {:else if app.view === 'explorer'}<Explorer />
+      {:else if app.view === 'discovery'}<Discovery />
+      {:else if app.view === 'wizard'}<Wizard />
+      {:else if app.view === 'settings'}<Settings />
+      {/if}
+
+      {#each services as s (s.id)}
+        {#if opened['svc:' + s.id]}
+          <iframe class="svc" class:show={app.view === 'svc:' + s.id} src={svcUrl(s)} title={s.name}></iframe>
+        {/if}
+      {/each}
+    {/if}
+  </main>
+</div>
+<Toasts />
+
+<style>
+  .shell {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    height: 100%;
+    background:
+      radial-gradient(1200px 600px at 100% -10%, rgb(123 76 245 / 0.16), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgb(76 195 232 / 0.07), transparent 60%),
+      var(--bg);
+    transition: grid-template-columns var(--dur-med) var(--ease-out);
+  }
+  .shell.collapsed { grid-template-columns: 62px 1fr; }
+
+  .nav {
+    display: flex; flex-direction: column;
+    border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg-sunken) 80%, transparent);
+    padding: 12px 10px;
+    min-width: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 16px; font-weight: 700; font-size: 15px; }
+  .logo { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none;
+    background: linear-gradient(135deg, var(--accent), #b04cf5); color: #fff; box-shadow: 0 6px 18px -6px var(--accent); }
+  .collapse { margin-left: auto; color: var(--text-faint); transform: rotate(90deg); }
+  .collapsed .collapse { transform: none; margin: 0; position: absolute; left: 44px; top: 18px; width: 20px; }
+  .collapsed .brand { justify-content: center; position: relative; }
+
+  nav { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow: auto; }
+  .item {
+    display: flex; align-items: center; gap: 11px; width: 100%;
+    height: 38px; padding: 0 11px;
+    border: 0; border-radius: var(--radius-md);
+    background: transparent; color: var(--text-muted);
+    text-align: left; font-size: 13.5px;
+    transition: background var(--dur-fast), color var(--dur-fast);
+  }
+  .item span:not(.live) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item:hover { background: var(--surface-hover); color: var(--text); }
+  .item.active { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+  .item.active :global(svg) { color: var(--accent-text); }
+  .collapsed .item { justify-content: center; padding: 0; }
+  .live { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-text); margin-left: auto; opacity: .7; }
+  .sect { margin: 16px 11px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); min-height: 1px; }
+  .collapsed .sect { border-top: 1px solid var(--line); margin: 10px 6px; }
+
+  .bottom { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .status { display: flex; align-items: center; gap: 9px; padding: 4px 13px; font-size: 12px; color: var(--text-muted); }
+  .status .mono { margin-left: auto; font-size: 11px; }
+  .collapsed .status { justify-content: center; padding: 6px 0; }
+
+  main { position: relative; min-width: 0; overflow: hidden; }
+  .svc { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; visibility: hidden; }
+  .svc.show { visibility: visible; z-index: 2; }
+</style>

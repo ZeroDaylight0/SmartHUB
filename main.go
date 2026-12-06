@@ -1,0 +1,255 @@
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+//go:embed all:web/dist
+var webFS embed.FS
+
+var version = "1.2.0"
+
+func main() {
+	exe, _ := os.Executable()
+	baseDir = filepath.Dir(exe)
+	if strings.Contains(baseDir, "go-build") { // `go run` during development
+		baseDir, _ = os.Getwd()
+	}
+	logFile, err := os.OpenFile(filepath.Join(baseDir, "smarthub.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err == nil {
+		log.SetOutput(io.MultiWriter(os.Stdout, logFile))
+	}
+	if err := loadConfig(); err != nil {
+		log.Printf("config error: %v (using defaults)", err)
+		cfg = defaultConfig()
+	}
+	c := getCfg()
+
+	ln, err := net.Listen("tcp", c.Listen)
+	if err != nil {
+		// most likely SmartHub is already running: just open its window
+		log.Printf("listen %s: %v, opening existing instance", c.Listen, err)
+		openWindow("http://" + c.Listen)
+		os.Exit(0)
+	}
+
+	startMQTT()
+	go ohEventLoop()
+	startServiceProxies()
+
+	mux := http.NewServeMux()
+	routes(mux)
+	dist, _ := fs.Sub(webFS, "web/dist")
+	files := http.FileServer(http.FS(dist))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		}
+		files.ServeHTTP(w, r)
+	})
+
+	url := "http://" + ln.Addr().String()
+	log.Printf("SmartHub %s on %s", version, url)
+	if os.Getenv("SMARTHUB_NOWINDOW") != "" {
+		log.Fatal(http.Serve(ln, gzipMiddleware(mux)))
+	}
+	go func() { log.Fatal(http.Serve(ln, gzipMiddleware(mux))) }()
+	openWindow(url)
+}
+
+// ---------- window ----------
+
+func openBrowser(url string) {
+	if runtime.GOOS != "windows" {
+		_ = exec.Command("xdg-open", url).Start()
+		return
+	}
+	candidates := []string{
+		os.Getenv("ProgramFiles(x86)") + `\Microsoft\Edge\Application\msedge.exe`,
+		os.Getenv("ProgramFiles") + `\Microsoft\Edge\Application\msedge.exe`,
+		os.Getenv("ProgramFiles") + `\Google\Chrome\Application\chrome.exe`,
+		os.Getenv("ProgramFiles(x86)") + `\Google\Chrome\Application\chrome.exe`,
+		os.Getenv("LocalAppData") + `\Google\Chrome\Application\chrome.exe`,
+	}
+	profile := filepath.Join(os.Getenv("LocalAppData"), "SmartHub", "browser")
+	for _, p := range candidates {
+		if _, err := os.Stat(p); err == nil {
+			err := exec.Command(p, "--app="+url, "--user-data-dir="+profile,
+				"--window-size=1440,900", "--no-first-run", "--disable-features=Translate").Start()
+			if err == nil {
+				return
+			}
+		}
+	}
+	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}
+
+// browserMode: open the UI in Edge/Chrome and exit once no window is left.
+func browserMode(url string) {
+	openBrowser(url)
+	idleWatchdog()
+}
+
+// The app has no console window: it exits on its own a while after the last
+// SmartHub window was closed.
+var liveClients atomic.Int32
+var lastSeen atomic.Int64
+
+func idleWatchdog() {
+	lastSeen.Store(time.Now().Unix() + 60) // grace period while the window opens
+	for range time.Tick(5 * time.Second) {
+		if liveClients.Load() > 0 {
+			lastSeen.Store(time.Now().Unix())
+			continue
+		}
+		if time.Now().Unix()-lastSeen.Load() > 25 {
+			log.Printf("no windows open, exiting")
+			os.Exit(0)
+		}
+	}
+}
+
+// ---------- event stream to the browser ----------
+
+type hub struct {
+	mu      sync.Mutex
+	clients map[chan []byte]struct{}
+}
+
+var events = &hub{clients: map[chan []byte]struct{}{}}
+
+func (h *hub) publish(kind string, data any) {
+	b, _ := json.Marshal(map[string]any{"k": kind, "d": data})
+	h.mu.Lock()
+	for ch := range h.clients {
+		select {
+		case ch <- b:
+		default: // slow client: drop instead of blocking everyone
+		}
+	}
+	h.mu.Unlock()
+}
+
+func handleEvents(w http.ResponseWriter, r *http.Request) {
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "stream unsupported", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Accel-Buffering", "no")
+	ch := make(chan []byte, 256)
+	events.mu.Lock()
+	events.clients[ch] = struct{}{}
+	events.mu.Unlock()
+	liveClients.Add(1)
+	defer func() {
+		events.mu.Lock()
+		delete(events.clients, ch)
+		events.mu.Unlock()
+		liveClients.Add(-1)
+		lastSeen.Store(time.Now().Unix())
+	}()
+	fmt.Fprintf(w, "retry: 2000\n\n")
+	fl.Flush()
+	ping := time.NewTicker(15 * time.Second)
+	defer ping.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case b := <-ch:
+			fmt.Fprintf(w, "data: %s\n\n", b)
+			fl.Flush()
+		case <-ping.C:
+			fmt.Fprintf(w, ": ping\n\n")
+			fl.Flush()
+		}
+	}
+}
+
+// ---------- helpers ----------
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, err error) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+}
+
+func readJSON(r *http.Request, v any) error {
+	defer r.Body.Close()
+	return json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(v)
+}
+
+func routes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/events", handleEvents)
+	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
+		c := getCfg()
+		writeJSON(w, map[string]any{"config": c, "version": version, "proxies": serviceProxyPorts()})
+	})
+	mux.HandleFunc("PUT /api/config", func(w http.ResponseWriter, r *http.Request) {
+		c := defaultConfig()
+		if err := readJSON(r, c); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		old := getCfg()
+		if err := setCfg(c); err != nil {
+			writeErr(w, 500, err)
+			return
+		}
+		if old.MQTT != c.MQTT {
+			restartMQTT()
+		}
+		restartServiceProxies()
+		writeJSON(w, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"mqtt": mqttConnected(), "openhab": ohOnline.Load()})
+	})
+
+	// openHAB
+	mux.HandleFunc("GET /api/oh/dashboard", handleDashboard)
+	mux.HandleFunc("GET /api/oh/history", handleHistory)
+	mux.HandleFunc("POST /api/oh/command", handleCommand)
+	mux.HandleFunc("GET /api/oh/persistence", handlePersistence)
+
+	// MQTT
+	mux.HandleFunc("GET /api/mqtt/topics", handleTopics)
+	mux.HandleFunc("GET /api/mqtt/topic", handleTopic)
+	mux.HandleFunc("POST /api/mqtt/publish", handlePublish)
+	mux.HandleFunc("POST /api/mqtt/clear", handleClearRetained)
+
+	// auto-add
+	mux.HandleFunc("POST /api/wizard/plan", handleWizardPlan)
+	mux.HandleFunc("POST /api/wizard/apply", handleWizardApply)
+	mux.HandleFunc("GET /api/nodered/flows", handleNRFlows)
+
+	// discovery
+	mux.HandleFunc("GET /api/discovery", handleDiscoveryList)
+	mux.HandleFunc("POST /api/discovery/scan", handleDiscoveryScan)
+	mux.HandleFunc("POST /api/discovery/manual", handleDiscoveryManual)
+	mux.HandleFunc("POST /api/discovery/hide", handleDiscoveryHide)
+	mux.HandleFunc("POST /api/discovery/unhide", handleDiscoveryUnhide)
+}

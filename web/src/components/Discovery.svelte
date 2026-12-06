@@ -1,0 +1,184 @@
+<script>
+  import { onMount } from 'svelte';
+  import { api, timeAgo } from '../lib/api.js';
+  import { app, onDiscovery, toast } from '../lib/store.svelte.js';
+  import Icon from './Icon.svelte';
+
+  let devices = $state([]);
+  let scanning = $state(false);
+  let progress = $state({ done: 0, total: 0 });
+  let tab = $state('new');
+  let q = $state('');
+  let kind = $state('all');
+  let manIP = $state('');
+  let manName = $state('');
+  let liveFound = $state(0);
+
+  async function load() {
+    const r = await api.get('/api/discovery');
+    devices = r.devices || [];
+    scanning = r.scanning;
+  }
+
+  async function scan() {
+    liveFound = 0;
+    progress = { done: 0, total: 0 };
+    const r = await api.post('/api/discovery/scan');
+    if (r.started) scanning = true;
+  }
+
+  const lists = $derived.by(() => {
+    const s = q.trim().toLowerCase();
+    const f = devices.filter((d) => (kind === 'all' || d.kind === kind) &&
+      (!s || `${d.ip} ${d.name} ${d.title} ${d.topic || ''}`.toLowerCase().includes(s)));
+    return {
+      new: f.filter((d) => !d.known && !d.hidden),
+      current: f.filter((d) => d.known && !d.hidden),
+      hidden: f.filter((d) => d.hidden),
+    };
+  });
+  const shown = $derived(lists[tab]);
+
+  function addToWizard(d) {
+    app.wizardPrefill = { ip: d.ip, name: cleanName(d.name), topic: d.topic, kind: d.kind, sensors: d.sensors };
+    app.view = 'wizard';
+  }
+  function cleanName(n) { return (n || '').replace(/\s*-\s*(Main Menu|Tasmota|ESPHome).*$/i, '').trim(); }
+
+  async function hide(d, v) {
+    await api.post(v ? '/api/discovery/hide' : '/api/discovery/unhide', { ips: [d.ip] });
+    d.hidden = v;
+    devices = [...devices];
+  }
+  async function remove(d) {
+    await api.post('/api/discovery/manual', { ip: d.ip, remove: true });
+    devices = devices.filter((x) => x.ip !== d.ip);
+  }
+  async function addManual() {
+    try {
+      const d = await api.post('/api/discovery/manual', { ip: manIP, name: manName });
+      devices = [...devices.filter((x) => x.ip !== d.ip), d];
+      manIP = ''; manName = '';
+      toast('Устройство добавлено', 'ok');
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  const kinds = { tasmota: 'Tasmota', esphome: 'ESPHome', arduino: 'Arduino', other: 'Другое' };
+
+  onMount(() => {
+    load();
+    return onDiscovery((m) => {
+      if (m.total) progress = { done: m.done, total: m.total };
+      if (m.found) liveFound++;
+      if (m.finished) { scanning = false; load(); toast(`Сканирование завершено: найдено ${m.count}`, 'ok'); }
+    });
+  });
+</script>
+
+<div class="wrap">
+  <div class="page-head">
+    <div>
+      <h1>Автообнаружение</h1>
+      <div class="sub">Подсети {app.config?.discovery?.subnets?.map((s) => `${s}.${app.config.discovery.from}–${app.config.discovery.to}`).join(', ')} · порт {app.config?.discovery?.port}</div>
+    </div>
+    <div class="grow"></div>
+    <button class="btn primary" onclick={scan} disabled={scanning}>
+      <Icon name={scanning ? 'sync' : 'radar'} class={scanning ? 'spin' : ''} /> {scanning ? 'Сканирую…' : 'Сканировать сеть'}
+    </button>
+  </div>
+
+  {#if scanning}
+    <div class="prog">
+      <div class="bar"><div style="width:{progress.total ? (progress.done / progress.total) * 100 : 3}%"></div></div>
+      <span class="faint small mono">{progress.done}/{progress.total} · найдено {liveFound}</span>
+    </div>
+  {/if}
+
+  <div class="scroll">
+    <div class="bar2">
+      <div class="tabs">
+        <button class:on={tab === 'new'} onclick={() => (tab = 'new')}>Новые <span class="badge">{lists.new.length}</span></button>
+        <button class:on={tab === 'current'} onclick={() => (tab = 'current')}>Текущие <span class="badge gray">{lists.current.length}</span></button>
+        <button class:on={tab === 'hidden'} onclick={() => (tab = 'hidden')}>Скрытые <span class="badge gray">{lists.hidden.length}</span></button>
+      </div>
+      <div class="grow"></div>
+      {#each ['all', 'tasmota', 'esphome', 'arduino', 'other'] as k}
+        <button class="chip" class:on={kind === k} onclick={() => (kind = k)}>{k === 'all' ? 'Все' : kinds[k]}</button>
+      {/each}
+      <div class="search" style="width:240px">
+        <Icon name="search" size={15} />
+        <input class="input" placeholder="IP, имя, топик" bind:value={q} />
+      </div>
+    </div>
+
+    <div class="panel list">
+      {#if !shown.length}
+        <div class="empty">
+          {#if !devices.length}<Icon name="radar" size={28} /> Нажмите «Сканировать сеть», чтобы найти устройства
+          {:else if tab === 'new'}Новых устройств нет. Всё найденное уже есть в openHAB или скрыто.
+          {:else}Пусто{/if}
+        </div>
+      {:else}
+        {#each shown as d (d.ip)}
+          <div class="dev" class:off={!d.online}>
+            <div class="kind {d.kind}">{(kinds[d.kind] || d.kind).slice(0, 1)}</div>
+            <div class="info">
+              <div class="nm">{cleanName(d.name) || d.ip}
+                <span class="badge gray">{kinds[d.kind] || d.kind}</span>
+                {#if d.manual}<span class="badge">вручную</span>{/if}
+                {#if !d.online}<span class="badge err">не в сети</span>{/if}
+              </div>
+              <div class="faint small mono">
+                {d.ip}{#if d.topic} · topic {d.topic}{/if}{#if d.version} · v{d.version}{/if}{#if d.thingUid} · {d.thingUid}{/if}
+                {#if d.lastSeen} · {timeAgo(d.lastSeen * 1000)}{/if}
+              </div>
+            </div>
+            <a class="btn sm ghost" href={'http://' + d.ip} target="_blank" rel="noreferrer" title="Открыть веб-интерфейс"><Icon name="external" size={14} /></a>
+            {#if tab !== 'hidden'}
+              <button class="btn sm" class:primary={!d.known} onclick={() => addToWizard(d)}>
+                <Icon name="plus" size={14} /> {d.known ? 'Добавить значения' : 'Добавить'}
+              </button>
+              <button class="btn sm ghost icon" title="Скрыть (не подходит)" onclick={() => hide(d, true)}><Icon name="eyeOff" size={14} /></button>
+            {:else}
+              <button class="btn sm" onclick={() => hide(d, false)}><Icon name="eye" size={14} /> Вернуть</button>
+            {/if}
+            <button class="btn sm ghost icon danger" title="Удалить из списка" onclick={() => remove(d)}><Icon name="trash" size={14} /></button>
+          </div>
+        {/each}
+      {/if}
+    </div>
+
+    <div class="panel manual">
+      <Icon name="plus" />
+      <span>Добавить вручную</span>
+      <input class="input mono" style="width:180px" placeholder="192.168.1.40" bind:value={manIP} />
+      <input class="input" style="width:220px" placeholder="Имя (необязательно)" bind:value={manName} />
+      <button class="btn" onclick={addManual} disabled={!manIP}>Добавить</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .wrap { display: flex; flex-direction: column; height: 100%; }
+  .scroll { flex: 1; overflow: auto; padding: 4px 26px 26px; display: flex; flex-direction: column; gap: 12px; }
+  .prog { display: flex; align-items: center; gap: 12px; padding: 0 26px 10px; }
+  .bar { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .bar div { height: 100%; background: linear-gradient(90deg, var(--accent), #b04cf5); transition: width .3s; }
+  .small { font-size: 12px; }
+  .bar2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tabs { display: flex; background: var(--bg-sunken); border: 1px solid var(--line-strong); border-radius: 10px; padding: 3px; }
+  .tabs button { display: flex; align-items: center; gap: 7px; border: 0; background: transparent; padding: 6px 14px; border-radius: 7px; color: var(--text-muted); }
+  .tabs button.on { background: var(--surface-hover); color: var(--text); }
+  .list { display: flex; flex-direction: column; }
+  .dev { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .dev:last-child { border-bottom: 0; }
+  .dev:hover { background: var(--surface-2); }
+  .dev.off { opacity: .6; }
+  .kind { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; flex: none; background: var(--surface-hover); color: var(--text-muted); }
+  .kind.tasmota { background: #10283a; color: #4cc3e8; }
+  .kind.esphome { background: #0f2219; color: #4cc38a; }
+  .kind.arduino { background: #2a1f0e; color: #e5a13a; }
+  .info { flex: 1; min-width: 0; }
+  .nm { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+  .manual { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; }
+</style>

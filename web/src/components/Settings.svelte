@@ -1,0 +1,145 @@
+<script>
+  import { onMount } from 'svelte';
+  import { api } from '../lib/api.js';
+  import { app, loadConfig, toast } from '../lib/store.svelte.js';
+  import Icon from './Icon.svelte';
+
+  let c = $state(JSON.parse(JSON.stringify(app.config)));
+  let subnets = $state(c.discovery.subnets.join(', '));
+  let showToken = $state(false);
+  let persistence = $state(null);
+  let nr = $state(null);
+  let saving = $state(false);
+
+  async function save() {
+    saving = true;
+    c.discovery.subnets = subnets.split(/[,\s]+/).map((s) => s.trim().replace(/\.$/, '')).filter(Boolean);
+    c.mqtt.port = +c.mqtt.port; c.discovery.from = +c.discovery.from; c.discovery.to = +c.discovery.to; c.discovery.port = +c.discovery.port;
+    c.services = c.services.filter((s) => s.name && s.url).map((s) => ({ ...s, id: s.id || s.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'svc' + Math.random().toString(36).slice(2, 6) }));
+    try {
+      await api.put('/api/config', c);
+      await loadConfig();
+      toast('Настройки сохранены', 'ok');
+      check();
+    } catch (e) { toast(e.message, 'error'); }
+    saving = false;
+  }
+
+  async function check() {
+    persistence = null; nr = null;
+    try { persistence = await api.get('/api/oh/persistence'); } catch (e) { persistence = { error: e.message }; }
+    try { nr = await api.get('/api/nodered/flows'); } catch (e) { nr = { error: e.message }; }
+  }
+
+  onMount(check);
+</script>
+
+<div class="wrap">
+  <div class="page-head">
+    <div><h1>Настройки</h1><div class="sub">Хранятся в smarthub.config.json рядом с программой · версия {app.version}</div></div>
+    <div class="grow"></div>
+    <button class="btn primary" onclick={save} disabled={saving}><Icon name="check" /> Сохранить</button>
+  </div>
+
+  <div class="scroll">
+    <div class="grid">
+      <section class="panel sec">
+        <div class="sh"><Icon name="home" /> openHAB <span class="dot {app.openhab ? 'ok' : 'err'}"></span></div>
+        <div><span class="label">Адрес</span><input class="input mono" bind:value={c.openhab.url} /></div>
+        <div><span class="label">API-токен</span>
+          <div class="row"><input class="input mono" type={showToken ? 'text' : 'password'} bind:value={c.openhab.token} />
+            <button class="btn icon" onclick={() => (showToken = !showToken)}><Icon name={showToken ? 'eyeOff' : 'eye'} /></button></div>
+        </div>
+        <div class="g2">
+          <div><span class="label">Страница для графиков</span><input class="input mono" bind:value={c.openhab.page} /></div>
+          <div><span class="label">ID MQTT-брокера (Bridge)</span><input class="input mono" placeholder="найти автоматически" bind:value={c.openhab.bridgeId} /></div>
+        </div>
+        <div class="info">
+          {#if !persistence}<span class="faint">Проверяю persistence…</span>
+          {:else if persistence.error}<span class="bad">Нет ответа: {persistence.error}</span>
+          {:else}Persistence: {#each persistence as p}<span class="badge gray">{p.label || p.id}</span> {/each}
+            {#if !persistence.length}<span class="bad">не установлена: графики будут пустыми</span>{/if}
+          {/if}
+        </div>
+      </section>
+
+      <section class="panel sec">
+        <div class="sh"><Icon name="flow" /> Node-RED</div>
+        <div><span class="label">Адрес</span><input class="input mono" bind:value={c.nodered.url} /></div>
+        <div class="g2">
+          <div><span class="label">Поток по умолчанию</span>
+            <select class="input" bind:value={c.nodered.flowId}>
+              {#if c.nodered.flowId}<option value={c.nodered.flowId}>{c.nodered.flowId}</option>{:else}<option value="">не выбран</option>{/if}
+              {#each nr?.flows || [] as f}<option value={f.id}>{f.label} ({f.id})</option>{/each}
+            </select>
+          </div>
+          <div><span class="label">MQTT-брокер в Node-RED</span>
+            <select class="input" bind:value={c.nodered.brokerId}>
+              <option value="">Найти автоматически</option>
+              {#if c.nodered.brokerId}<option value={c.nodered.brokerId}>{c.nodered.brokerId}</option>{/if}
+              {#each nr?.brokers || [] as b}<option value={b.id}>{b.name || b.broker} ({b.id})</option>{/each}
+            </select>
+          </div>
+        </div>
+        {#if nr?.error}<div class="info bad">Нет ответа: {nr.error}</div>{:else if nr}<div class="info">Потоков: {nr.flows?.length || 0}, брокеров: {nr.brokers?.length || 0}</div>{/if}
+      </section>
+
+      <section class="panel sec">
+        <div class="sh"><Icon name="tree" /> MQTT <span class="dot {app.mqtt ? 'ok' : 'err'}"></span></div>
+        <div class="g2">
+          <div><span class="label">Брокер</span><input class="input mono" bind:value={c.mqtt.host} /></div>
+          <div><span class="label">Порт</span><input class="input mono" type="number" bind:value={c.mqtt.port} /></div>
+          <div><span class="label">Логин</span><input class="input" bind:value={c.mqtt.user} /></div>
+          <div><span class="label">Пароль</span><input class="input" type="password" bind:value={c.mqtt.password} /></div>
+        </div>
+      </section>
+
+      <section class="panel sec">
+        <div class="sh"><Icon name="radar" /> Автообнаружение</div>
+        <div><span class="label">Подсети (через запятую)</span><input class="input mono" bind:value={subnets} /></div>
+        <div class="g3">
+          <div><span class="label">С адреса</span><input class="input mono" type="number" bind:value={c.discovery.from} /></div>
+          <div><span class="label">По адрес</span><input class="input mono" type="number" bind:value={c.discovery.to} /></div>
+          <div><span class="label">Порт</span><input class="input mono" type="number" bind:value={c.discovery.port} /></div>
+        </div>
+        <div><span class="label">Шаблон топика с JSON ({'{id}'} = 1_34)</span><input class="input mono" bind:value={c.discovery.topicTpl} /></div>
+      </section>
+
+      <section class="panel sec wide">
+        <div class="sh"><Icon name="globe" /> Вкладки сервисов
+          <div class="grow"></div>
+          <button class="btn sm" onclick={() => c.services.push({ id: '', name: '', url: 'http://', icon: 'globe' })}><Icon name="plus" size={14} /> Добавить</button>
+        </div>
+        {#each c.services as s, i}
+          <div class="svc">
+            <select class="input" style="width:110px" bind:value={s.icon}>
+              <option value="home">дом</option><option value="flow">поток</option><option value="globe">сайт</option>
+              <option value="chart">график</option><option value="cpu">устройство</option><option value="zap">энергия</option>
+            </select>
+            <input class="input" style="width:200px" placeholder="Название (напр. Home Assistant)" bind:value={s.name} />
+            <input class="input mono" placeholder="http://192.168.1.10:8123" bind:value={s.url} />
+            <button class="btn icon danger" onclick={() => c.services.splice(i, 1)}><Icon name="trash" /></button>
+          </div>
+        {/each}
+        <label class="check"><input type="checkbox" bind:checked={c.openInBrowser} /> Открывать SmartHub в браузере, а не в своём окне (вступит в силу после перезапуска)</label>
+        <div class="faint small">Каждый сервис открывается вкладкой внутри SmartHub через локальный прокси, так что работают логины и вебсокеты. Home Assistant можно добавить сюда позже.</div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<style>
+  .wrap { display: flex; flex-direction: column; height: 100%; }
+  .scroll { flex: 1; overflow: auto; padding: 4px 26px 26px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 14px; align-items: start; }
+  .wide { grid-column: 1 / -1; }
+  .sec { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .sh { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 14px; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .row { display: flex; gap: 8px; }
+  .info { font-size: 12px; color: var(--text-muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .bad { color: var(--danger-text); }
+  .svc { display: flex; gap: 8px; }
+  .small { font-size: 12px; }
+</style>

@@ -1,0 +1,165 @@
+<script>
+  import { onMount } from 'svelte';
+  import uPlot from 'uplot';
+  import { chartHistory } from '../lib/history.js';
+  import { items } from '../lib/store.svelte.js';
+  import { fmtValue } from '../lib/api.js';
+  import Icon from './Icon.svelte';
+
+  let { title, list, unit = '', onclose } = $props();
+  const colors = ['#a98bff', '#4cc3e8', '#f0c38a', '#4cc38a', '#ff8a97', '#e5a13a', '#8fd3ff', '#d68cff'];
+  const rangesList = ['1h', '6h', '12h', '24h', '3d', '7d', '30d', '365d'];
+  const names = { '1h': '1 ч', '6h': '6 ч', '12h': '12 ч', '24h': 'Сутки', '3d': '3 дня', '7d': 'Неделя', '30d': 'Месяц', '365d': 'Год' };
+
+  let range = $state(localStorage.getItem('sh.range') || '24h');
+  let box = $state();
+  let plot;
+  let loading = $state(false);
+  let err = $state('');
+  let stats = $state([]);
+  let hidden = $state({});
+
+  async function load() {
+    loading = true; err = '';
+    localStorage.setItem('sh.range', range);
+    try {
+      const res = await chartHistory(list, range);
+      // merge series on one time axis
+      const ts = new Set();
+      const maps = list.map((n) => {
+        const m = new Map();
+        const arr = Array.isArray(res[n]) ? res[n] : [];
+        for (const [t, v] of arr) { m.set(t, v); ts.add(t); }
+        return m;
+      });
+      const xs = [...ts].sort((a, b) => a - b);
+      const data = [xs, ...maps.map((m) => xs.map((t) => (m.has(t) ? m.get(t) : null)))];
+      stats = list.map((n, i) => {
+        const v = (Array.isArray(res[n]) ? res[n] : []).map((p) => p[1]);
+        return {
+          name: n, color: colors[i % colors.length],
+          min: v.length ? Math.min(...v) : null, max: v.length ? Math.max(...v) : null,
+          avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null,
+          error: res[n]?.error,
+        };
+      });
+      draw(data);
+      if (!xs.length) err = stats.find((s) => s.error)?.error || 'Нет данных за этот период. Проверьте persistence для этих items.';
+    } catch (e) {
+      err = e.message;
+    }
+    loading = false;
+  }
+
+  function draw(data) {
+    plot?.destroy();
+    const w = box.clientWidth, h = box.clientHeight;
+    const axis = { stroke: '#8a8299', grid: { stroke: '#1f1b29', width: 1 }, ticks: { stroke: '#1f1b29' }, font: '11px Onest Variable, system-ui' };
+    plot = new uPlot({
+      width: w, height: h,
+      cursor: { drag: { x: true, y: false }, points: { size: 7 } },
+      scales: { x: { time: true } },
+      axes: [{ ...axis, values: xLabels }, { ...axis, size: 56, values: (u, v) => v.map((x) => x.toFixed(2)) }],
+      series: [
+        {},
+        ...list.map((n, i) => ({
+          label: n, stroke: colors[i % colors.length], width: 1.8, spanGaps: true, show: !hidden[n],
+          fill: list.length === 1 ? colors[0] + '22' : undefined,
+        })),
+      ],
+      hooks: { setCursor: [(u) => onCursor(u)] },
+    }, data, box);
+  }
+
+  const pad2 = (n) => String(n).padStart(2, '0');
+  function xLabels(u, splits) {
+    const span = (u.scales.x.max - u.scales.x.min) || 1;
+    return splits.map((t) => {
+      const d = new Date(t * 1000);
+      const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      const dm = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}`;
+      if (span <= 86400 * 1.5) return hm;
+      if (span <= 86400 * 8) return `${dm}\n${hm}`;
+      return dm;
+    });
+  }
+
+  let cursor = $state(null);
+  function onCursor(u) {
+    const i = u.cursor.idx;
+    if (i == null) { cursor = null; return; }
+    cursor = { t: u.data[0][i], vals: list.map((_, k) => u.data[k + 1][i]) };
+  }
+
+  function toggle(n, i) {
+    hidden[n] = !hidden[n];
+    plot?.setSeries(i + 1, { show: !hidden[n] });
+  }
+
+  onMount(() => {
+    load();
+    const ro = new ResizeObserver(() => plot?.setSize({ width: box.clientWidth, height: box.clientHeight }));
+    ro.observe(box);
+    const key = (e) => e.key === 'Escape' && onclose();
+    window.addEventListener('keydown', key);
+    return () => { ro.disconnect(); plot?.destroy(); window.removeEventListener('keydown', key); };
+  });
+
+  const fmt = (v) => (v == null ? '—' : v.toFixed(2));
+</script>
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="back" onclick={(e) => e.target === e.currentTarget && onclose()}>
+  <div class="modal panel">
+    <div class="head">
+      <div>
+        <div class="t">{title}</div>
+        <div class="faint mono s">{list.join(', ')}</div>
+      </div>
+      <div class="grow"></div>
+      <div class="ranges">
+        {#each rangesList as r}
+          <button class="chip" class:on={range === r} onclick={() => { range = r; load(); }}>{names[r]}</button>
+        {/each}
+      </div>
+      <button class="btn ghost icon" onclick={load} title="Обновить"><Icon name="reload" class={loading ? 'spin' : ''} /></button>
+      <button class="btn ghost icon" onclick={onclose} title="Закрыть"><Icon name="close" /></button>
+    </div>
+    <div class="legend">
+      {#each stats as s, i}
+        <button class="lg" class:off={hidden[s.name]} onclick={() => toggle(s.name, i)}>
+          <span class="sw" style="background:{s.color}"></span>
+          <span class="nm">{s.name}</span>
+          <span class="mono now">{fmtValue(items[s.name]?.s, items[s.name]?.p)} {unit}</span>
+          {#if cursor}<span class="mono cur">{fmt(cursor.vals[i])}</span>{/if}
+          <span class="mono faint">мин {fmt(s.min)} · ср {fmt(s.avg)} · макс {fmt(s.max)}</span>
+        </button>
+      {/each}
+      {#if cursor}<span class="faint mono when">{new Date(cursor.t * 1000).toLocaleString('ru-RU')}</span>{/if}
+    </div>
+    <div class="plot" bind:this={box}>
+      {#if err}<div class="err">{err}</div>{/if}
+    </div>
+    <div class="hint faint">Выделите участок мышью, чтобы приблизить. Двойной щелчок сбрасывает масштаб.</div>
+  </div>
+</div>
+
+<style>
+  .back { position: fixed; inset: 0; z-index: 50; background: rgb(5 4 8 / 0.7); backdrop-filter: blur(4px); display: grid; place-items: center; animation: fade-in var(--dur-med) var(--ease-out); }
+  .modal { width: min(1200px, 94vw); height: min(720px, 88vh); display: flex; flex-direction: column; background: var(--surface); box-shadow: var(--shadow-pop); }
+  .head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; flex-wrap: wrap; }
+  .t { font-size: 16px; font-weight: 700; }
+  .s { font-size: 11px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ranges { display: flex; gap: 5px; flex-wrap: wrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 16px 8px; align-items: center; }
+  .lg { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 3px 6px; border-radius: 6px; font-size: 12px; color: var(--text-2); }
+  .lg:hover { background: var(--surface-hover); }
+  .lg.off { opacity: 0.4; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; }
+  .now { color: var(--text); font-weight: 600; }
+  .cur { color: var(--accent-text); }
+  .when { font-size: 11px; margin-left: auto; }
+  .plot { flex: 1; min-height: 0; margin: 0 8px; position: relative; }
+  .err { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-muted); text-align: center; padding: 20px; }
+  .hint { font-size: 11px; padding: 6px 16px 12px; }
+</style>
