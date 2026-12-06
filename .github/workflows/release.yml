@@ -2,7 +2,9 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["main.go"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -32,8 +34,16 @@ jobs:
       - name: Build exe
         run: go build -trimpath -ldflags "-H windowsgui -s -w" -o SmartHub.exe .
 
+      - name: Read version
+        id: ver
+        shell: bash
+        run: echo "v=$(sed -n 's/^var version = "\(.*\)"/\1/p' main.go)" >> "$GITHUB_OUTPUT"
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          name: SmartHub v${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
           files: SmartHub.exe
           generate_release_notes: true
