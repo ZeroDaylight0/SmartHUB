@@ -13,7 +13,11 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Get sources
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ github.ref_name }}" "https://github.com/${{ github.repository }}.git" src
+          shopt -s dotglob && mv src/* . && rmdir src
 
       - uses: actions/setup-node@v4
         with:
