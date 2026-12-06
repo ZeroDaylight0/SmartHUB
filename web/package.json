@@ -3,7 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "demo": "vite --mode demo",
+    "build:demo": "vite build --mode demo --base ./ --outDir demo-dist"
+  },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "svelte": "^5.60.2",

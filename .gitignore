@@ -5,3 +5,4 @@ smarthub.config.json
 smarthub.discovery.json
 smarthub.log
 backups/
+web/demo-dist/

@@ -29,7 +29,12 @@
     location.hash = id;
   }
 
+  const DEMO = !!import.meta.env.VITE_DEMO;
+
   function svcUrl(s) {
+    if (DEMO) return 'data:text/html;charset=utf-8,' + encodeURIComponent(
+      `<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0f0c16;color:#b9b2c8;font:15px system-ui;text-align:center">` +
+      `<div><div style="font-size:20px;color:#efeaf8;margin-bottom:8px">${s.name}</div>В программе здесь открывается настоящий интерфейс ${s.name}<br>(${s.url}) внутри окна SmartHub.</div></body>`);
     const port = app.proxies?.[s.id];
     return port ? `http://${location.hostname}:${port}/` : s.url;
   }
@@ -56,7 +61,7 @@
   <aside class="nav">
     <div class="brand">
       <div class="logo"><Icon name="zap" size={16} stroke={2.2} /></div>
-      {#if !collapsed}<span>SmartHub</span>{/if}
+      {#if !collapsed}<span>SmartHub</span>{#if DEMO}<span class="demo" title="Демо с примерными данными: ничего не сохраняется и никуда не отправляется">demo</span>{/if}{/if}
       <button class="btn ghost sm icon collapse" title="Свернуть панель" onclick={toggleNav}>
         <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} size={14} />
       </button>
@@ -139,6 +144,7 @@
     padding: 12px 10px;
     min-width: 0;
   }
+  .demo { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-text); letter-spacing: .04em; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 16px; font-weight: 700; font-size: 15px; }
   .logo { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none;
     background: linear-gradient(135deg, var(--accent), #b04cf5); color: #fff; box-shadow: 0 6px 18px -6px var(--accent); }

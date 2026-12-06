@@ -1,0 +1,50 @@
+name: Web demo
+
+# Publishes the interface with built-in sample data to GitHub Pages, so anyone can try
+# SmartHub in the browser. No openHAB, Node-RED or broker is involved.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get sources
+        run: |
+          git clone --depth 1 --branch "${{ github.ref_name }}" "https://github.com/${{ github.repository }}.git" src
+          shopt -s dotglob && mv src/* . && rmdir src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web demo
+        working-directory: web
+        run: |
+          npm ci
+          npm run build:demo
+          touch demo-dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/demo-dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

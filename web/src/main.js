@@ -4,4 +4,8 @@ import '@fontsource-variable/jetbrains-mono';
 import './app.css';
 import App from './App.svelte';
 
-mount(App, { target: document.getElementById('app') });
+const start = () => mount(App, { target: document.getElementById('app') });
+
+// `npm run demo` builds a static page that runs on sample data, without the backend.
+if (import.meta.env.VITE_DEMO) import('./demo/mock.js').then((m) => { m.installDemo(); start(); });
+else start();

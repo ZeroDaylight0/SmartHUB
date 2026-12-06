@@ -1,105 +1,162 @@
-# SmartHUB
+<div align="center">
 
-A fast, single-window hub for **openHAB**, **Node-RED** and **MQTT**.
-One portable `exe` with no installer: run it on any Windows PC in your local network that can reach your services.
+<img src="docs/logo.svg" width="88" alt="SmartHub logo">
 
-![Dashboard](docs/screenshots/dashboard.png)
+# SmartHub
 
-The stock openHAB web UI gets slow on a weak server once a page has lots of devices and charts.
-SmartHUB reads the same `overview` page and renders it itself: live values arrive as a single event
-stream, sparklines are loaded only for visible cards and cached, so the server load barely changes.
+**One fast window for openHAB, Node-RED and MQTT**
 
-> The interface language is currently Russian.
+Live dashboard, MQTT explorer, network discovery and a wizard that adds a new device to openHAB and Node-RED in one go.
+
+[![Release](https://img.shields.io/github/v/release/ZeroDaylight0/SmartHUB?color=7b4cf5&label=release&style=flat-square)](https://github.com/ZeroDaylight0/SmartHUB/releases/latest)
+[![Web demo](https://img.shields.io/github/actions/workflow/status/ZeroDaylight0/SmartHUB/pages.yml?branch=main&label=web%20demo&style=flat-square)](https://zerodaylight0.github.io/SmartHUB/)
+[![Platform](https://img.shields.io/badge/Windows%2010%20%C2%B7%2011-1b1528?style=flat-square)](#download)
+[![openHAB](https://img.shields.io/badge/openHAB-4.x-e64a19?style=flat-square)](https://www.openhab.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2fb67c?style=flat-square)](LICENSE)
+
+### [⬇ Download](#download) · [▶ Try it in the browser](https://zerodaylight0.github.io/SmartHUB/) · [Русский](#русский)
+
+![SmartHub demo: live dashboard, a chart over three days, MQTT explorer, a network scan and a new device added by the wizard](docs/demo.gif)
+
+</div>
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### Fast on a weak server
+Reads your openHAB `overview` page and draws it itself. Live values come as one event stream, charts are cached, so the server barely notices.
+
+</td>
+<td width="33%" valign="top">
+
+### A device in one minute
+Name and IP in, and the wizard creates the Node-RED nodes, Thing, channels, items, links and charts. Nothing that already exists is overwritten.
+
+</td>
+<td width="33%" valign="top">
+
+### One portable exe
+About 9 MB, no installer, no runtime to set up. Runs on any Windows PC in your network and opens in its own window.
+
+</td>
+</tr>
+</table>
 
 ## Features
 
 ### Dashboard
-- Blocks and cards from your openHAB page (`oh-block`, `oh-label-card`) in a gap-free column layout.
-- Current value and a 24-hour sparkline on every card.
-- Click a card to open a full chart: ranges from 1 hour to 1 year, drag-to-zoom, min / avg / max.
-- Cards with several `actionAnalyzerItems` show all of them on one chart (for example, every battery cell).
-- Search across devices and values, collapsible blocks.
-
-![Chart](docs/screenshots/chart.png)
+- **Your page, faster.** Blocks and cards from your openHAB page (`oh-block`, `oh-label-card`) in a column layout without gaps.
+- **Live values and sparklines.** Every card shows the current value and the last 24 hours.
+- **Full charts.** Click a card for a chart from 1 hour to 1 year, with drag-to-zoom and min, average and max.
+- **Many series on one chart.** Cards with several `actionAnalyzerItems` draw them together, for example every battery cell.
+- **Search and folding.** Find a device or a value, collapse the blocks you don't need.
 
 ### MQTT Explorer
-- Tree of every topic on the broker with search by topic name and payload.
-- JSON highlighting, diff against the previous message, live chart for numeric topics.
-- Publish messages (QoS, retain) and clear retained messages for a topic or a whole branch.
-
-![MQTT Explorer](docs/screenshots/mqtt-explorer.png)
+- **Every topic as a tree**, with search by topic and by payload.
+- **Readable payloads.** JSON highlighting, a diff against the previous message and a live chart for numeric topics.
+- **Publish and clean up.** Send messages with QoS and retain, clear a retained message or a whole branch.
 
 ### Auto-discovery
-- Scans your subnets (configurable address range) on port 80.
-- Detects Tasmota, ESPHome and Arduino / ESP devices. For Tasmota it also reads the device name, MQTT topic and sensor data.
-- **New**, **Current** (already in openHAB) and **Hidden** lists, manual add and remove.
-- **Add** opens the wizard with the fields already filled in.
-
-![Auto-discovery](docs/screenshots/discovery.png)
+- **Scans your subnets** on port 80 and finds Tasmota, ESPHome and Arduino / ESP devices. For Tasmota it also reads the name, MQTT topic and sensor data.
+- **New, Current and Hidden** lists, so devices already in openHAB stay out of the way. Add or remove devices by hand.
+- **Add** opens the wizard with everything already filled in.
 
 ### Add-device wizard
-Everything you would normally click through in several places, in one go:
+Everything you would normally click through in four places, at once:
 
-1. **Node-RED** (optional): nodes that split the device JSON (`tele/<topic>/SENSOR`) into one topic per value. JSON fields are matched automatically from a real message. Use an existing flow or create a new one.
-2. **Thing** `mqtt:topic:<broker>:<id>` with `mqtt:number` channels (`%.2f`, units).
-3. **Items** such as `Name_voltage_1_34` with a `%.2f V` display pattern, linked to the channels.
-4. **A block on the `overview` page** with cards and charts. It is appended to the **end** of the page; existing blocks are left byte-for-byte unchanged, and the page is backed up before every write.
+1. **Node-RED** (optional): nodes that split the device JSON (`tele/<topic>/SENSOR`) into one topic per value. JSON fields are matched from a real message. Use an existing flow or create a new one.
+2. **Thing** `mqtt:topic:<broker>:<id>` with `mqtt:number` channels, `%.2f` and units.
+3. **Items** such as `Name_voltage_1_34` with a `%.2f V` pattern, linked to the channels.
+4. **A block on the `overview` page** with cards and charts, appended to the end. Existing blocks stay byte-for-byte the same, and the page is backed up before every write.
 
-Voltage, current, power, energy, frequency, power factor, temperature, humidity and more are supported, plus:
-- **BMS mode**: set the number of cells and get a chart per cell, total voltage and current, and an `Ncells_in_1graph` card that draws every cell on one chart;
+Voltage, current, power, energy, frequency, power factor, temperature, humidity and more, plus:
+- **BMS mode**: set the number of cells and get a chart per cell, total voltage and current, and an `Ncells_in_1graph` card with every cell on one chart.
 - **Solar panels**: PV voltage, current, power and daily yield.
 
-A preview shows exactly what will be created, including the YAML of the page block. Existing Things, channels, items and blocks are never overwritten.
-
-![Wizard](docs/screenshots/wizard.png)
-
-![Wizard preview](docs/screenshots/wizard-preview.png)
+A preview shows exactly what will be created, including the YAML of the page block.
 
 ### Service tabs
-The native web UIs of openHAB, Node-RED and any other service (Home Assistant, for example) open as tabs inside the app through a local proxy, so logins and websockets keep working.
+openHAB, Node-RED and any other web UI (Home Assistant, for example) open as tabs inside the app through a local proxy, so logins and websockets keep working.
 
-## Getting started
+## Screenshots
 
-1. Download `SmartHub.exe` from **Releases** or build it yourself (see below).
-2. Run it. The app opens in its own window using WebView2, which ships with Windows 10 and 11.
-3. In **Settings**, enter the addresses of openHAB, Node-RED and your MQTT broker, and an openHAB API token
-   (openHAB: user profile → API Tokens).
+| Dashboard | Many series on one chart |
+| :---: | :---: |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Chart](docs/screenshots/chart.png) |
+| **MQTT Explorer** | **Auto-discovery** |
+| ![MQTT Explorer](docs/screenshots/mqtt-explorer.png) | ![Auto-discovery](docs/screenshots/discovery.png) |
+| **Wizard: BMS mode** | **Wizard: preview** |
+| ![Wizard](docs/screenshots/wizard.png) | ![Wizard preview](docs/screenshots/wizard-preview.png) |
+
+## Download
+
+Get `SmartHub.exe` from [Releases](https://github.com/ZeroDaylight0/SmartHUB/releases/latest).
+
+| System | File |
+| --- | --- |
+| Windows 10/11, 64-bit | [`SmartHub.exe`](https://github.com/ZeroDaylight0/SmartHUB/releases/latest/download/SmartHub.exe) |
+
+1. Run `SmartHub.exe`. It opens in its own window using WebView2, which ships with Windows 10 and 11.
+2. In **Settings**, enter the addresses of openHAB, Node-RED and your MQTT broker, and an openHAB API token (openHAB: user profile → API Tokens).
+
+The build is not code-signed. If SmartScreen appears, click **More info → Run anyway**.
 
 Files created next to the exe:
 
 | File | Contents |
-|---|---|
+| --- | --- |
 | `smarthub.config.json` | settings, including the API token: keep this file private |
 | `smarthub.discovery.json` | discovered and hidden devices |
 | `backups/` | copies of the openHAB page taken before every change |
 | `smarthub.log` | log of the last run |
 
-Prefer a browser? Enable it in Settings. The UI is also served at `http://127.0.0.1:8787`.
+Prefer a browser? Turn it on in Settings. The interface is also served at `http://127.0.0.1:8787`.
+
+## Live demo
+
+[zerodaylight0.github.io/SmartHUB](https://zerodaylight0.github.io/SmartHUB/) runs the real interface in the browser with sample data: a small solar setup with an inverter, a charge controller, a LiFePO4 battery and a climate sensor. You can open charts, browse and publish MQTT messages, run a network scan and add a device with the wizard. Nothing is saved or sent anywhere.
+
+> The interface language is Russian for now.
 
 ## Building
 
-Requires [Go](https://go.dev/dl/) 1.22+ and [Node.js](https://nodejs.org/) 20+.
+You need [Go](https://go.dev/dl/) 1.25+ and [Node.js](https://nodejs.org/) 22+.
 
-```bat
-build.bat
-```
-
-or manually:
-
-```bash
+```sh
 cd web
-npm install
-npm run build
+npm ci
+npm run build          # the interface embedded in the exe
 cd ..
-go build -ldflags "-H windowsgui -s -w" -o SmartHub.exe .
+go build -trimpath -ldflags "-H windowsgui -s -w" -o SmartHub.exe .
 ```
+
+On Windows, `build.bat` does all of this.
+
+`npm run demo` (in `web`) opens the interface with sample data in a normal browser, without the Go backend or any real services. `npm run build:demo` builds the static page that GitHub Pages serves.
+
+New releases are built by GitHub Actions: change `version` in `main.go` and push to `main`.
 
 ## How it works
 
-- **Go** backend: talks to MQTT directly, to openHAB over REST and server-sent events, and to Node-RED over its Admin API. The web UI is embedded in the exe.
-- **Svelte 5** frontend, charts by **uPlot**.
-- Compatible with openHAB 4.x, Node-RED 3.x / 4.x and any MQTT broker.
+- **Go** backend: MQTT directly, openHAB over REST and server-sent events, Node-RED over its Admin API. The web interface is embedded in the exe.
+- **Svelte 5** frontend, charts by **uPlot**, native window through **WebView2**.
+- Works with openHAB 4.x, Node-RED 3.x / 4.x and any MQTT broker.
 
 ## License
 
 [MIT](LICENSE)
+
+---
+
+## Русский
+
+SmartHub — быстрое окно для openHAB, Node-RED и MQTT. Один переносимый exe без установки, работает на любом ПК с Windows в локальной сети.
+
+- **Дашборд**: блоки и карточки со страницы openHAB `overview` без пустых мест, живые значения, графики за сутки на каждой карточке, полный график от часа до года, все ячейки батареи на одном графике.
+- **MQTT Explorer**: дерево топиков с поиском по названию и содержимому, подсветка JSON, сравнение с прошлым сообщением, графики числовых топиков, публикация и удаление retained.
+- **Автообнаружение**: сканирует подсети на порту 80, находит Tasmota, ESPHome и Arduino, делит на новые, текущие и скрытые, добавление вручную.
+- **Автодобавление**: по имени и IP создаёт узлы Node-RED, Thing, каналы, items, связи и блок с графиками в конце страницы `overview`. Режимы BMS и солнечных панелей. Ничего существующего не перезаписывается, страница сохраняется в `backups/` перед каждым изменением.
+- **Вкладки сервисов**: родные интерфейсы openHAB, Node-RED и Home Assistant внутри окна.
+
+Скачать: [Releases](https://github.com/ZeroDaylight0/SmartHUB/releases/latest). Попробовать в браузере: [демо](https://zerodaylight0.github.io/SmartHUB/).
