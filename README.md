@@ -1,78 +1,90 @@
 # SmartHUB
 
-Быстрый единый интерфейс для **openHAB**, **Node-RED** и **MQTT** в одном окне.
-Это один `exe` без установки: его можно запустить на любом ПК в локальной сети,
-откуда видны ваши сервисы.
+A fast, single-window hub for **openHAB**, **Node-RED** and **MQTT**.
+One portable `exe` with no installer: run it on any Windows PC in your local network that can reach your services.
 
-Штатный интерфейс openHAB на слабом сервере долго грузится и тормозит, когда на
-странице много устройств и графиков. SmartHub берёт ту же страницу `overview` и
-рисует её сам: живые значения идут потоком событий, мини-графики подгружаются
-только для видимых карточек и кешируются. Нагрузка на сервер почти не растёт.
+![Dashboard](docs/screenshots/dashboard.png)
 
-## Возможности
+The stock openHAB web UI gets slow on a weak server once a page has lots of devices and charts.
+SmartHUB reads the same `overview` page and renders it itself: live values arrive as a single event
+stream, sparklines are loaded only for visible cards and cached, so the server load barely changes.
 
-### Дашборд
-- Блоки и карточки со страницы openHAB (`oh-block`, `oh-label-card`), раскладка по колонкам без пустот.
-- Текущее значение и мини-график за сутки на каждой карточке.
-- По клику открывается большой график с периодами от часа до года, масштабированием и статистикой (мин / ср / макс).
-- Если в карточке указано несколько `actionAnalyzerItems`, они рисуются на одном графике.
-- Поиск по устройствам и значениям, сворачивание блоков.
+> The interface language is currently Russian.
+
+## Features
+
+### Dashboard
+- Blocks and cards from your openHAB page (`oh-block`, `oh-label-card`) in a gap-free column layout.
+- Current value and a 24-hour sparkline on every card.
+- Click a card to open a full chart: ranges from 1 hour to 1 year, drag-to-zoom, min / avg / max.
+- Cards with several `actionAnalyzerItems` show all of them on one chart (for example, every battery cell).
+- Search across devices and values, collapsible blocks.
+
+![Chart](docs/screenshots/chart.png)
 
 ### MQTT Explorer
-- Дерево всех топиков брокера с поиском по топику и по содержимому.
-- Подсветка JSON, сравнение с предыдущим сообщением, график числовых значений.
-- Публикация сообщений (QoS, retain), удаление retained-сообщений по топику или ветке.
+- Tree of every topic on the broker with search by topic name and payload.
+- JSON highlighting, diff against the previous message, live chart for numeric topics.
+- Publish messages (QoS, retain) and clear retained messages for a topic or a whole branch.
 
-### Автообнаружение
-- Сканирует заданные подсети (диапазон адресов настраивается) на порту 80.
-- Определяет Tasmota, ESPHome и устройства на Arduino / ESP. У Tasmota читает имя, MQTT-топик и данные датчиков.
-- Списки «Новые», «Текущие» (уже есть в openHAB) и «Скрытые», ручное добавление и удаление.
-- Кнопка «Добавить» открывает мастер с уже заполненными полями.
+![MQTT Explorer](docs/screenshots/mqtt-explorer.png)
 
-### Автодобавление
-Мастер за один раз создаёт всё, что обычно делается вручную в нескольких местах:
+### Auto-discovery
+- Scans your subnets (configurable address range) on port 80.
+- Detects Tasmota, ESPHome and Arduino / ESP devices. For Tasmota it also reads the device name, MQTT topic and sensor data.
+- **New**, **Current** (already in openHAB) and **Hidden** lists, manual add and remove.
+- **Add** opens the wizard with the fields already filled in.
 
-1. **Node-RED** (по желанию): узлы, которые разбирают JSON устройства (`tele/<topic>/SENSOR`) на отдельные топики. Поля JSON подбираются автоматически по реальному сообщению. Можно выбрать существующий поток или создать новый.
-2. **Thing** `mqtt:topic:<broker>:<id>` с каналами `mqtt:number` (`%.2f`, единицы измерения).
-3. **Items** вида `Имя_voltage_1_34` с форматом `%.2f V` и связями с каналами.
-4. **Блок на странице** `overview` с карточками и графиками. Блок добавляется **в конец** страницы, остальные блоки не меняются ни на байт. Перед каждой записью сохраняется резервная копия страницы.
+![Auto-discovery](docs/screenshots/discovery.png)
 
-Поддерживаются напряжение, ток, мощность, энергия, частота, коэффициент мощности, температура, влажность и другие величины. Отдельно есть:
-- **режим BMS**: укажите количество ячеек, и для каждой ячейки создаётся свой график, плюс общее напряжение, ток и сводная карточка `Ncells_in_1graph`, где все ячейки на одном графике;
-- **солнечные панели**: напряжение, ток, мощность и выработка PV.
+### Add-device wizard
+Everything you would normally click through in several places, in one go:
 
-Перед созданием показывается предпросмотр: что будет создано и YAML блока страницы. Существующие Things, каналы, items и блоки не перезаписываются.
+1. **Node-RED** (optional): nodes that split the device JSON (`tele/<topic>/SENSOR`) into one topic per value. JSON fields are matched automatically from a real message. Use an existing flow or create a new one.
+2. **Thing** `mqtt:topic:<broker>:<id>` with `mqtt:number` channels (`%.2f`, units).
+3. **Items** such as `Name_voltage_1_34` with a `%.2f V` display pattern, linked to the channels.
+4. **A block on the `overview` page** with cards and charts. It is appended to the **end** of the page; existing blocks are left byte-for-byte unchanged, and the page is backed up before every write.
 
-### Вкладки сервисов
-Родные интерфейсы openHAB, Node-RED и любых других сервисов (например, Home Assistant) открываются вкладками внутри программы через локальный прокси, поэтому логины и вебсокеты работают.
+Voltage, current, power, energy, frequency, power factor, temperature, humidity and more are supported, plus:
+- **BMS mode**: set the number of cells and get a chart per cell, total voltage and current, and an `Ncells_in_1graph` card that draws every cell on one chart;
+- **Solar panels**: PV voltage, current, power and daily yield.
 
-## Запуск
+A preview shows exactly what will be created, including the YAML of the page block. Existing Things, channels, items and blocks are never overwritten.
 
-1. Скачайте `SmartHub.exe` из раздела Releases или соберите сами (см. ниже).
-2. Запустите. Откроется окно программы на встроенном в Windows 10/11 движке WebView2.
-3. Во вкладке **Настройки** укажите адреса openHAB, Node-RED и MQTT, а также API-токен openHAB
-   (в openHAB: профиль пользователя → API Tokens).
+![Wizard](docs/screenshots/wizard.png)
 
-Рядом с exe создаются:
+![Wizard preview](docs/screenshots/wizard-preview.png)
 
-| Файл | Что внутри |
+### Service tabs
+The native web UIs of openHAB, Node-RED and any other service (Home Assistant, for example) open as tabs inside the app through a local proxy, so logins and websockets keep working.
+
+## Getting started
+
+1. Download `SmartHub.exe` from **Releases** or build it yourself (see below).
+2. Run it. The app opens in its own window using WebView2, which ships with Windows 10 and 11.
+3. In **Settings**, enter the addresses of openHAB, Node-RED and your MQTT broker, and an openHAB API token
+   (openHAB: user profile → API Tokens).
+
+Files created next to the exe:
+
+| File | Contents |
 |---|---|
-| `smarthub.config.json` | настройки, в том числе токен: не публикуйте этот файл |
-| `smarthub.discovery.json` | найденные и скрытые устройства |
-| `backups/` | копии страницы openHAB перед каждым изменением |
-| `smarthub.log` | журнал последнего запуска |
+| `smarthub.config.json` | settings, including the API token: keep this file private |
+| `smarthub.discovery.json` | discovered and hidden devices |
+| `backups/` | copies of the openHAB page taken before every change |
+| `smarthub.log` | log of the last run |
 
-Если нужен режим «в браузере», включите его в настройках. Интерфейс также доступен по адресу `http://127.0.0.1:8787`.
+Prefer a browser? Enable it in Settings. The UI is also served at `http://127.0.0.1:8787`.
 
-## Сборка
+## Building
 
-Нужны [Go](https://go.dev/dl/) 1.22+ и [Node.js](https://nodejs.org/) 20+.
+Requires [Go](https://go.dev/dl/) 1.22+ and [Node.js](https://nodejs.org/) 20+.
 
 ```bat
 build.bat
 ```
 
-или вручную:
+or manually:
 
 ```bash
 cd web
@@ -82,12 +94,12 @@ cd ..
 go build -ldflags "-H windowsgui -s -w" -o SmartHub.exe .
 ```
 
-## Как устроено
+## How it works
 
-- Серверная часть на **Go**: подключается к MQTT напрямую, к openHAB по REST и SSE, к Node-RED через Admin API. Интерфейс встроен в exe.
-- Интерфейс на **Svelte 5**, графики на **uPlot**.
-- Совместимость: openHAB 4.x, Node-RED 3.x / 4.x, любой MQTT-брокер.
+- **Go** backend: talks to MQTT directly, to openHAB over REST and server-sent events, and to Node-RED over its Admin API. The web UI is embedded in the exe.
+- **Svelte 5** frontend, charts by **uPlot**.
+- Compatible with openHAB 4.x, Node-RED 3.x / 4.x and any MQTT broker.
 
-## Лицензия
+## License
 
-MIT
+[MIT](LICENSE)
