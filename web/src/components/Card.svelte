@@ -43,7 +43,7 @@
 
 <style>
   .card {
-    position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%;
+    position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0;
     padding: 12px 14px 0; text-align: left; overflow: hidden;
     border: 1px solid var(--line); border-radius: var(--radius-md);
     background: var(--surface-2);
@@ -53,7 +53,7 @@
   .card:active { transform: translateY(1px); }
   .top { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .title { color: var(--text-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .val { display: flex; align-items: baseline; gap: 6px; }
+  .val { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
   .num { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-faint); font-variant-numeric: tabular-nums; }
   .unit { color: var(--text-muted); font-size: 13px; }
   .sp { margin: 2px -14px 0; }

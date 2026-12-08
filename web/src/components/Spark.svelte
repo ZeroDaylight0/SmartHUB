@@ -39,10 +39,12 @@
 </script>
 
 <div class="spark" bind:clientWidth={w} style="height:{height}px">
-  <canvas bind:this={canvas} style="width:{w}px;height:{height}px"></canvas>
+  <canvas bind:this={canvas}></canvas>
 </div>
 
 <style>
-  .spark { width: 100%; overflow: hidden; }
-  canvas { display: block; }
+  /* the canvas is taken out of the flow, so it never holds its card wider than the grid cell
+     (that is what pushed cards over each other after a zoom change) */
+  .spark { position: relative; width: 100%; min-width: 0; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 </style>

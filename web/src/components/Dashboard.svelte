@@ -164,5 +164,6 @@
   .skel { height: 170px; opacity: .5; flex: 1; }
   .bh { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px 10px; border: 0; background: transparent; color: var(--text-muted); text-align: left; }
   .bt { color: var(--text); font-weight: 650; font-size: 14px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .cards > div { min-width: 0; }
 </style>
