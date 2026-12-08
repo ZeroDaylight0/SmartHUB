@@ -4,6 +4,7 @@
   import { api, timeAgo, copy } from '../lib/api.js';
   import { app, mqtt, mqttTick, loadTopics, toast } from '../lib/store.svelte.js';
   import Icon from './Icon.svelte';
+  import { tooltipPlugin } from '../lib/tooltip.js';
 
   const ROW = 26;
   let q = $state('');
@@ -111,18 +112,31 @@
     drawChart();
   }
 
+  let chartTopic = '';
   function drawChart() {
-    chart?.destroy(); chart = null;
-    if (!chartBox || !detail?.hist || detail.hist.length < 2) return;
+    if (!chartBox || !detail?.hist || detail.hist.length < 2) { chart?.destroy(); chart = null; return; }
     const xs = detail.hist.map((p) => p.t), ys = detail.hist.map((p) => p.v);
+    // same topic, same chart: only new data, so the cursor and tooltip stay where they are
+    if (chart && chartTopic === selected && chart.root.parentNode === chartBox) { chart.setData([xs, ys]); return; }
+    chart?.destroy();
+    chartTopic = selected;
     const axis = { stroke: '#8a8299', grid: { stroke: '#1f1b29' }, ticks: { stroke: '#1f1b29' }, font: '10px Onest Variable' };
     chart = new uPlot({
       width: chartBox.clientWidth, height: 150, scales: { x: { time: true } },
       cursor: { points: { size: 6 } },
       axes: [{ ...axis, values: (u, sp) => sp.map((t) => new Date(t * 1000).toLocaleTimeString('ru-RU')) }, { ...axis, size: 48 }],
-      series: [{}, { stroke: '#a98bff', width: 1.6, fill: '#a98bff22' }],
+      series: [{}, { label: selected, stroke: '#a98bff', width: 1.6, fill: '#a98bff22' }],
+      plugins: [tooltipPlugin({ fmt: (v) => String(+v.toFixed(3)) })],
     }, [xs, ys], chartBox);
   }
+
+  // the chart follows its box: window resize, zoom, side panel
+  $effect(() => {
+    if (!chartBox) return;
+    const ro = new ResizeObserver(() => chart && chartBox.clientWidth && chart.setSize({ width: chartBox.clientWidth, height: 150 }));
+    ro.observe(chartBox);
+    return () => ro.disconnect();
+  });
 
   // live refresh of the selected topic
   onMount(() => {
@@ -291,7 +305,7 @@
 
 <style>
   .wrap { display: flex; flex-direction: column; height: 100%; }
-  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 46%) 1fr; gap: 14px; padding: 0 26px 22px; }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 46%) minmax(0, 1fr); gap: 14px; padding: 0 26px 22px; }
   .left { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   .tools { display: flex; gap: 8px; align-items: center; padding: 10px; border-bottom: 1px solid var(--line); }
   .count { font-size: 11px; padding: 6px 12px 2px; }
@@ -323,5 +337,5 @@
   .cap { font-size: 11px; margin-bottom: 4px; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   .pubrow { display: flex; gap: 8px; align-items: center; }
-  .chart { width: 100%; }
+  .chart { width: 100%; min-width: 0; overflow: visible; }
 </style>
