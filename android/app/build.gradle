@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The app version follows the desktop one in main.go.
+def desktopVersion = (file('../../main.go').text =~ /var version = "([0-9.]+)"/)[0][1]
+def parts = desktopVersion.tokenize('.').collect { it as int }
+
+// Release signing comes from the environment (CI secrets), never from the repository.
+def storePath = System.getenv('SMARTHUB_KEYSTORE')
+
+android {
+    namespace 'io.github.zerodaylight0.smarthub'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.zerodaylight0.smarthub'
+        minSdk 26
+        targetSdk 35
+        versionCode parts[0] * 10000 + parts[1] * 100 + parts[2]
+        versionName desktopVersion
+    }
+
+    signingConfigs {
+        if (storePath) {
+            release {
+                storeFile file(storePath)
+                storePassword System.getenv('SMARTHUB_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SMARTHUB_KEY_ALIAS')
+                keyPassword System.getenv('SMARTHUB_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // without a key the build gives app-release-unsigned.apk, to be signed with apksigner
+            if (storePath) signingConfig signingConfigs.release
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
