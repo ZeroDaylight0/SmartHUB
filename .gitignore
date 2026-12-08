@@ -15,3 +15,6 @@ keystore/
 *.jks
 *.keystore
 version-old/
+
+# local work reports
+REPORT*.md
