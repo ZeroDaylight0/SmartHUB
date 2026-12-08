@@ -8,8 +8,22 @@
   import Wizard from './components/Wizard.svelte';
   import Settings from './components/Settings.svelte';
   import Toasts from './components/Toasts.svelte';
+  import { view } from './lib/view.svelte.js';
 
   let collapsed = $state(localStorage.getItem('sh.nav') === 'min');
+  // page zoom (Ctrl + wheel): always shown at the bottom of the panel,
+  // and for a moment in the middle of the screen right after it changes
+  let zoomFlash = $state(false);
+  let flashTimer;
+  let lastZoom = view.zoom;
+  $effect(() => {
+    const z = view.zoom;
+    if (z === lastZoom) return;
+    lastZoom = z;
+    zoomFlash = true;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => (zoomFlash = false), 1400);
+  });
   let opened = $state({}); // services whose iframe was opened once (kept alive)
   let ready = $state(false);
   let error = $state('');
@@ -96,6 +110,12 @@
         <span class="dot {app.openhab ? 'ok' : 'err'}"></span>
         {#if !collapsed}<span>openHAB</span>{/if}
       </div>
+      {#if !view.touch}
+        <div class="status zoom" class:changed={view.zoom !== 100} title="Масштаб страницы. Ctrl + колёсико или Ctrl +/− меняют его, Ctrl + 0 возвращает 100%">
+          <Icon name="search" size={12} />
+          {#if collapsed}<span class="mono">{view.zoom}</span>{:else}<span>Масштаб</span><span class="mono">{view.zoom}%</span>{/if}
+        </div>
+      {/if}
       <button class="item" class:active={app.view === 'settings'} onclick={() => go('settings')} title="Настройки">
         <Icon name="settings" size={18} />
         {#if !collapsed}<span>Настройки</span>{/if}
@@ -123,6 +143,9 @@
   </main>
 </div>
 <Toasts />
+{#if zoomFlash}
+  <div class="zoomflash mono">{view.zoom}%</div>
+{/if}
 
 <style>
   .shell {
@@ -175,6 +198,17 @@
   .status .mono { margin-left: auto; font-size: 11px; }
   .collapsed .status { justify-content: center; padding: 6px 0; }
 
+  .zoom :global(svg) { color: var(--text-faint); }
+  .zoom.changed .mono { color: var(--accent-text); }
+  .collapsed .zoom .mono { font-size: 10px; margin: 0; }
+  .zoomflash {
+    position: fixed; left: 50%; top: 50%; z-index: 120; pointer-events: none;
+    transform: translate(-50%, -50%);
+    padding: 12px 22px; border-radius: 16px; font-size: 26px; font-weight: 600;
+    background: color-mix(in srgb, var(--surface-2) 90%, transparent); color: var(--text);
+    border: 1px solid var(--line-focus); box-shadow: var(--shadow-pop); backdrop-filter: blur(8px);
+    animation: fade-in var(--dur-med) var(--ease-out);
+  }
   main { position: relative; min-width: 0; overflow: hidden; }
   .svc { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; visibility: hidden; }
   .svc.show { visibility: visible; z-index: 2; }
