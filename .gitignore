@@ -9,3 +9,9 @@ web/demo-dist/
 
 # personal notes
 REPORT.md
+
+# Android signing key, kept outside the repository
+keystore/
+*.jks
+*.keystore
+version-old/
