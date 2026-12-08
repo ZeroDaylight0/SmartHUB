@@ -427,6 +427,10 @@
     .side { position: static; }
     .vfields { flex-wrap: wrap; margin-left: 0; }
     .fcol.path { width: 100%; }
+    .fcol.path, .fcol:not(.unit) { flex: 1 1 140px; }
+    .iname { margin-left: 0; }
+    .sh { flex-wrap: wrap; row-gap: 8px; }
+    .sum b { font-size: 18px; }
   }
   .yaml { margin: 0; padding: 12px; background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--radius-md); font-size: 11.5px; max-height: 420px; overflow: auto; user-select: text; white-space: pre; }
 </style>

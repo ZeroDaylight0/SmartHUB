@@ -208,5 +208,11 @@
   @media (max-width: 760px) {
     .scroll { padding: 4px 10px 16px; }
     .g2, .g3 { grid-template-columns: minmax(0, 1fr); }
+    /* service row: icon and name on top, address and delete below */
+    .svc { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+    .svc > :global(*) { width: 100% !important; min-width: 0; }
+    .svc > :nth-child(2) { grid-column: 2 / 4; }
+    .svc > :nth-child(3) { grid-column: 1 / 3; }
+    .svc > :nth-child(4) { width: 38px !important; }
   }
 </style>

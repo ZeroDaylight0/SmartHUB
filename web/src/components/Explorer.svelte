@@ -342,5 +342,13 @@
     .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(260px, 45%) auto; overflow: auto; padding: 0 10px 12px; gap: 10px; }
     .right { overflow: visible; }
     .diff { grid-template-columns: minmax(0, 1fr); }
+    .tools { flex-wrap: wrap; }
+    .tools .search { flex: 1 1 100%; }
+    .tools .chip { margin-right: auto; }
+    .pubrow { flex-wrap: wrap; }
+    .pubrow > .input.mono { flex: 1 1 100%; }
+    .pubrow .grow { display: none; }
+    .pubrow .btn { flex: 1; }
+    .acts .btn { flex: 1 1 auto; }
   }
 </style>

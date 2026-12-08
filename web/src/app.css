@@ -146,7 +146,7 @@ textarea.input { height: auto; padding: 9px 11px; resize: vertical; font-family:
 .check {
   display: inline-flex; align-items: center; gap: 9px; cursor: pointer; user-select: none;
 }
-.check input { appearance: none; width: 18px; height: 18px; margin: 0; border-radius: 5px; border: 1.5px solid var(--line-focus); background: var(--bg-sunken); display: grid; place-items: center; cursor: pointer; transition: background var(--dur-fast), border-color var(--dur-fast); }
+.check input { appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border-radius: 5px; border: 1.5px solid var(--line-focus); background: var(--bg-sunken); display: grid; place-items: center; cursor: pointer; transition: background var(--dur-fast), border-color var(--dur-fast); }
 .check input:checked { background: var(--accent); border-color: var(--accent); }
 .check input:checked::after { content: ""; width: 9px; height: 5px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
 
@@ -179,6 +179,14 @@ textarea.input { height: auto; padding: 9px 11px; resize: vertical; font-family:
   .chip { height: 30px; }
 }
 .grow { flex: 1; }
+
+/* long topics, item names and addresses wrap instead of running over their neighbours */
+.mono { overflow-wrap: anywhere; }
+.badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.input, select.input { min-width: 0; }
+@media (max-width: 760px) {
+  .btn { max-width: 100%; }
+}
 
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.9s linear infinite; }
