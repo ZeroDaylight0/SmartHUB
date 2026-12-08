@@ -96,6 +96,7 @@ Get `SmartHub.exe` from [Releases](https://github.com/ZeroDaylight0/SmartHUB/rel
 | System | File |
 | --- | --- |
 | Windows 10/11, 64-bit | [`SmartHub.exe`](https://github.com/ZeroDaylight0/SmartHUB/releases/latest/download/SmartHub.exe) |
+| Android 8+ | [`SmartHub.apk`](https://github.com/ZeroDaylight0/SmartHUB/releases/latest/download/SmartHub.apk) |
 
 1. Run `SmartHub.exe`. It opens in its own window using WebView2, which ships with Windows 10 and 11.
 2. In **Settings**, enter the addresses of openHAB, Node-RED and your MQTT broker, and an openHAB API token (openHAB: user profile → API Tokens).
@@ -112,6 +113,16 @@ Files created next to the exe:
 | `smarthub.log` | log of the last run |
 
 Prefer a browser? Turn it on in Settings. The interface is also served at `http://127.0.0.1:8787`.
+
+## Android app
+
+The same interface on your phone. SmartHub keeps running on the PC, the app connects to it over the home network.
+
+1. On the PC, open **Settings**, turn on **Phone access** and restart SmartHub. Settings then show the address to use, for example `192.168.1.50:8787`.
+2. Install `SmartHub.apk` on the phone (allow installs from your browser or file manager when asked) and enter that address.
+3. No PC at hand? The app also has the demo with sample data built in.
+
+Phone access has no password, so turn it on only in a network you trust.
 
 ## Live demo
 
@@ -135,7 +146,15 @@ On Windows, `build.bat` does all of this.
 
 `npm run demo` (in `web`) opens the interface with sample data in a normal browser, without the Go backend or any real services. `npm run build:demo` builds the static page that GitHub Pages serves.
 
-New releases are built by GitHub Actions: change `version` in `main.go` and push to `main`.
+The Android app lives in `android/` (Java, a single WebView). Build it with Gradle 8.14 and the Android SDK; put the demo build into `android/app/src/main/assets/demo` first if you want it inside the app:
+
+```sh
+gradle -p android assembleRelease
+```
+
+The release APK is signed with a key from the `SMARTHUB_KEYSTORE*` environment variables (see `.github/workflows/release.yml`); the key is never stored in the repository.
+
+New releases are built by GitHub Actions: change `version` in `main.go` and push to `main`. Each release has `SmartHub.exe` and `SmartHub.apk`.
 
 ## How it works
 
@@ -158,5 +177,7 @@ SmartHub — быстрое окно для openHAB, Node-RED и MQTT. Один 
 - **Автообнаружение**: сканирует подсети на порту 80, находит Tasmota, ESPHome и Arduino, делит на новые, текущие и скрытые, добавление вручную.
 - **Автодобавление**: по имени и IP создаёт узлы Node-RED, Thing, каналы, items, связи и блок с графиками в конце страницы `overview`. Режимы BMS и солнечных панелей. Ничего существующего не перезаписывается, страница сохраняется в `backups/` перед каждым изменением.
 - **Вкладки сервисов**: родные интерфейсы openHAB, Node-RED и Home Assistant внутри окна.
+
+**Android**: тот же интерфейс на телефоне. SmartHub работает на ПК, приложение подключается к нему по домашней сети: в настройках SmartHub на ПК включите «Доступ с телефона», перезапустите программу и введите показанный адрес в приложении. В приложении есть и встроенное демо.
 
 Скачать: [Releases](https://github.com/ZeroDaylight0/SmartHUB/releases/latest). Попробовать в браузере: [демо](https://zerodaylight0.github.io/SmartHUB/).
