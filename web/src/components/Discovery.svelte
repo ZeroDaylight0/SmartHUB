@@ -180,5 +180,10 @@
   .kind.arduino { background: #2a1f0e; color: #e5a13a; }
   .info { flex: 1; min-width: 0; }
   .nm { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+  @media (max-width: 760px) {
+    .scroll { padding: 4px 10px 16px; }
+    .prog { padding: 0 10px 10px; }
+    .dev { flex-wrap: wrap; }
+  }
   .manual { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; }
 </style>

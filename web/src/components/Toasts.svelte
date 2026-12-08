@@ -20,6 +20,7 @@
     background: var(--surface-2); border: 1px solid var(--line-strong); box-shadow: var(--shadow-pop);
     animation: fade-in var(--dur-med) var(--ease-out);
   }
+  @media (max-width: 760px) { .toasts { left: 10px; right: 10px; bottom: 10px; } .toast { max-width: none; } }
   .toast.ok :global(svg) { color: var(--success); }
   .toast.error { border-color: color-mix(in srgb, var(--danger) 50%, var(--line-strong)); }
   .toast.error :global(svg) { color: var(--danger-text); }

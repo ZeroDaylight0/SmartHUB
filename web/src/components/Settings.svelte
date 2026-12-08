@@ -131,7 +131,7 @@
 <style>
   .wrap { display: flex; flex-direction: column; height: 100%; }
   .scroll { flex: 1; overflow: auto; padding: 4px 26px 26px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 14px; align-items: start; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: 14px; align-items: start; }
   .wide { grid-column: 1 / -1; }
   .sec { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
   .sh { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 14px; }
@@ -142,4 +142,8 @@
   .bad { color: var(--danger-text); }
   .svc { display: flex; gap: 8px; }
   .small { font-size: 12px; }
+  @media (max-width: 760px) {
+    .scroll { padding: 4px 10px 16px; }
+    .g2, .g3 { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

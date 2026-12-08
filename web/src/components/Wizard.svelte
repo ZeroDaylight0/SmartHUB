@@ -421,5 +421,12 @@
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th { text-align: left; color: var(--text-faint); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  @media (max-width: 760px) {
+    .scroll { padding: 4px 10px 16px; }
+    .cols, .g2, .g3 { grid-template-columns: minmax(0, 1fr); }
+    .side { position: static; }
+    .vfields { flex-wrap: wrap; margin-left: 0; }
+    .fcol.path { width: 100%; }
+  }
   .yaml { margin: 0; padding: 12px; background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--radius-md); font-size: 11.5px; max-height: 420px; overflow: auto; user-select: text; white-space: pre; }
 </style>

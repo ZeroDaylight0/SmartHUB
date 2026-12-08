@@ -99,7 +99,7 @@
       </div>
     </div>
     <div class="grow"></div>
-    <div class="search" style="width:280px">
+    <div class="search dsearch">
       <Icon name="search" size={15} />
       <input class="input" placeholder="Поиск устройства или значения" bind:value={q} />
     </div>
@@ -166,4 +166,10 @@
   .bt { color: var(--text); font-weight: 650; font-size: 14px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .cards > div { min-width: 0; }
+  .dsearch { width: 280px; }
+  @media (max-width: 760px) {
+    .scroll { padding: 4px 10px 16px; }
+    .dsearch { order: 10; width: 100%; }
+    .grid, .col { gap: 10px; }
+  }
 </style>

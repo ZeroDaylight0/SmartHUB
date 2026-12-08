@@ -6,6 +6,7 @@
   import { fmtValue } from '../lib/api.js';
   import Icon from './Icon.svelte';
   import { tooltipPlugin } from '../lib/tooltip.js';
+  import { view } from '../lib/view.svelte.js';
 
   let { title, list, unit = '', onclose } = $props();
   const colors = ['#a98bff', '#4cc3e8', '#f0c38a', '#4cc38a', '#ff8a97', '#e5a13a', '#8fd3ff', '#d68cff'];
@@ -132,7 +133,7 @@
     <div class="plot" bind:this={box}>
       {#if err}<div class="err">{err}</div>{/if}
     </div>
-    <div class="hint faint">Выделите участок мышью, чтобы приблизить. Двойной щелчок сбрасывает масштаб.</div>
+    <div class="hint faint">{view.touch ? 'Ведите пальцем по графику, чтобы увидеть значения.' : 'Выделите участок мышью, чтобы приблизить. Двойной щелчок сбрасывает масштаб.'}</div>
   </div>
 </div>
 
@@ -152,4 +153,14 @@
   .plot { flex: 1; min-height: 0; margin: 0 8px; position: relative; }
   .err { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-muted); text-align: center; padding: 20px; }
   .hint { font-size: 11px; padding: 6px 16px 12px; }
+  @media (max-width: 760px) {
+    .modal { width: 100vw; height: 100%; border-radius: 0; border: 0; }
+    .head { padding: 10px 10px 8px; }
+    .head > div:first-child { flex: 1 1 calc(100% - 130px); min-width: 0; }
+    .grow { display: none; }
+    .ranges { order: 5; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+    .legend { padding: 0 10px 6px; }
+    .plot { margin: 0 2px; }
+    .hint { padding: 6px 10px 10px; }
+  }
 </style>

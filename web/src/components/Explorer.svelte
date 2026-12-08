@@ -338,4 +338,9 @@
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   .pubrow { display: flex; gap: 8px; align-items: center; }
   .chart { width: 100%; min-width: 0; overflow: visible; }
+  @media (max-width: 760px) {
+    .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(260px, 45%) auto; overflow: auto; padding: 0 10px 12px; gap: 10px; }
+    .right { overflow: visible; }
+    .diff { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

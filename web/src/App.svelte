@@ -10,7 +10,10 @@
   import Toasts from './components/Toasts.svelte';
   import { view } from './lib/view.svelte.js';
 
-  let collapsed = $state(localStorage.getItem('sh.nav') === 'min');
+  let navMin = $state(localStorage.getItem('sh.nav') === 'min');
+  // on a phone the side panel stays narrow, the screen is for the content
+  const collapsed = $derived(view.mobile || navMin);
+
   // page zoom (Ctrl + wheel): always shown at the bottom of the panel,
   // and for a moment in the middle of the screen right after it changes
   let zoomFlash = $state(false);
@@ -54,8 +57,8 @@
   }
 
   function toggleNav() {
-    collapsed = !collapsed;
-    localStorage.setItem('sh.nav', collapsed ? 'min' : 'full');
+    navMin = !navMin;
+    localStorage.setItem('sh.nav', navMin ? 'min' : 'full');
   }
 
   onMount(async () => {
@@ -76,9 +79,9 @@
     <div class="brand">
       <div class="logo"><Icon name="zap" size={16} stroke={2.2} /></div>
       {#if !collapsed}<span>SmartHub</span>{#if DEMO}<span class="demo" title="Демо с примерными данными: ничего не сохраняется и никуда не отправляется">demo</span>{/if}{/if}
-      <button class="btn ghost sm icon collapse" title="Свернуть панель" onclick={toggleNav}>
+      {#if !view.mobile}<button class="btn ghost sm icon collapse" title="Свернуть панель" onclick={toggleNav}>
         <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} size={14} />
-      </button>
+      </button>{/if}
     </div>
 
     <nav>
@@ -208,6 +211,10 @@
     background: color-mix(in srgb, var(--surface-2) 90%, transparent); color: var(--text);
     border: 1px solid var(--line-focus); box-shadow: var(--shadow-pop); backdrop-filter: blur(8px);
     animation: fade-in var(--dur-med) var(--ease-out);
+  }
+  @media (max-width: 760px) {
+    .shell, .shell.collapsed { grid-template-columns: 54px 1fr; }
+    .nav { padding: 10px 6px; }
   }
   main { position: relative; min-width: 0; overflow: hidden; }
   .svc { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; visibility: hidden; }
