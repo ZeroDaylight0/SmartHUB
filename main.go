@@ -22,7 +22,7 @@ import (
 //go:embed all:web/dist
 var webFS embed.FS
 
-var version = "1.3.0"
+var version = "1.3.1"
 
 func main() {
 	exe, _ := os.Executable()
