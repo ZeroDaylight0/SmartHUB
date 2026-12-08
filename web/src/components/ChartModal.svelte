@@ -5,6 +5,7 @@
   import { items } from '../lib/store.svelte.js';
   import { fmtValue } from '../lib/api.js';
   import Icon from './Icon.svelte';
+  import { tooltipPlugin } from '../lib/tooltip.js';
 
   let { title, list, unit = '', onclose } = $props();
   const colors = ['#a98bff', '#4cc3e8', '#f0c38a', '#4cc38a', '#ff8a97', '#e5a13a', '#8fd3ff', '#d68cff'];
@@ -67,7 +68,7 @@
           fill: list.length === 1 ? colors[0] + '22' : undefined,
         })),
       ],
-      hooks: { setCursor: [(u) => onCursor(u)] },
+      plugins: [tooltipPlugin({ fmt, unit })],
     }, data, box);
   }
 
@@ -82,13 +83,6 @@
       if (span <= 86400 * 8) return `${dm}\n${hm}`;
       return dm;
     });
-  }
-
-  let cursor = $state(null);
-  function onCursor(u) {
-    const i = u.cursor.idx;
-    if (i == null) { cursor = null; return; }
-    cursor = { t: u.data[0][i], vals: list.map((_, k) => u.data[k + 1][i]) };
   }
 
   function toggle(n, i) {
@@ -131,11 +125,9 @@
           <span class="sw" style="background:{s.color}"></span>
           <span class="nm">{s.name}</span>
           <span class="mono now">{fmtValue(items[s.name]?.s, items[s.name]?.p)} {unit}</span>
-          {#if cursor}<span class="mono cur">{fmt(cursor.vals[i])}</span>{/if}
           <span class="mono faint">мин {fmt(s.min)} · ср {fmt(s.avg)} · макс {fmt(s.max)}</span>
         </button>
       {/each}
-      {#if cursor}<span class="faint mono when">{new Date(cursor.t * 1000).toLocaleString('ru-RU')}</span>{/if}
     </div>
     <div class="plot" bind:this={box}>
       {#if err}<div class="err">{err}</div>{/if}
@@ -156,9 +148,7 @@
   .lg:hover { background: var(--surface-hover); }
   .lg.off { opacity: 0.4; }
   .sw { width: 10px; height: 10px; border-radius: 3px; }
-  .now { color: var(--text); font-weight: 600; }
-  .cur { color: var(--accent-text); }
-  .when { font-size: 11px; margin-left: auto; }
+  .now { color: var(--text); font-weight: 600; white-space: nowrap; }
   .plot { flex: 1; min-height: 0; margin: 0 8px; position: relative; }
   .err { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-muted); text-align: center; padding: 20px; }
   .hint { font-size: 11px; padding: 6px 16px 12px; }
