@@ -30,6 +30,10 @@ func main() {
 	if strings.Contains(baseDir, "go-build") { // `go run` during development
 		baseDir, _ = os.Getwd()
 	}
+	if d := os.Getenv("SMARTHUB_HOME"); d != "" { // the Android app keeps its data in its own folder
+		baseDir = d
+	}
+	useDNS(os.Getenv("SMARTHUB_DNS"))
 	logFile, err := os.OpenFile(filepath.Join(baseDir, "smarthub.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
 	if err == nil {
 		log.SetOutput(io.MultiWriter(os.Stdout, logFile))
@@ -44,6 +48,9 @@ func main() {
 	if err != nil {
 		// most likely SmartHub is already running: just open its window
 		log.Printf("listen %s: %v, opening existing instance", c.Listen, err)
+		if os.Getenv("SMARTHUB_NOWINDOW") != "" {
+			os.Exit(0)
+		}
 		openWindow("http://" + localAddr(c.Listen))
 		os.Exit(0)
 	}
