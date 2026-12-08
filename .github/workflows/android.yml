@@ -1,9 +1,9 @@
 name: Android
 
-# Builds the Android app on every change to it or to the web interface it shows.
+# Builds the Android app on every change to it, to the engine or to the interface it carries.
 on:
   push:
-    paths: ["android/**", "web/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "web/**", "*.go", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:
@@ -24,13 +24,17 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Build the demo shipped inside the app
-        working-directory: web
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build the SmartHub engine for the phone
         run: |
-          npm ci
-          npm run build:demo
-          mkdir -p ../android/app/src/main/assets/demo
-          cp -r demo-dist/. ../android/app/src/main/assets/demo/
+          (cd web && npm ci && npm run build)
+          libs=android/app/src/main/jniLibs
+          mkdir -p $libs/arm64-v8a $libs/armeabi-v7a
+          CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o $libs/arm64-v8a/libsmarthub.so .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags "-s -w" -o $libs/armeabi-v7a/libsmarthub.so .
 
       - uses: actions/setup-java@v4
         with:
