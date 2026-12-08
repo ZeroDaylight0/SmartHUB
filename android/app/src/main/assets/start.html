@@ -6,106 +6,62 @@
 <title>SmartHub</title>
 <style>
   :root {
-    --bg: #0b0910; --surface: #121019; --surface-2: #18151f; --line: #1f1b29; --line-strong: #2c2639;
+    --bg: #0b0910; --surface: #121019; --line-strong: #2c2639;
     --text: #eeeaf5; --text-muted: #a49cb4; --text-faint: #8a8299;
-    --accent: #7b4cf5; --accent-hover: #8a5fff; --accent-text: #a98bff; --accent-soft: #2a1b4d;
-    --danger: #f0475a; --danger-text: #ff8a97; --danger-soft: #1d0f14;
+    --accent: #7b4cf5; --danger: #f0475a; --danger-text: #ff8a97; --danger-soft: #1d0f14;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; }
+  html, body { margin: 0; height: 100%; }
   body {
     background:
       radial-gradient(700px 420px at 100% -10%, rgb(123 76 245 / 0.22), transparent 60%),
       radial-gradient(600px 400px at -10% 110%, rgb(76 195 232 / 0.08), transparent 60%),
       var(--bg);
     color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
-    display: flex; flex-direction: column; justify-content: center; min-height: 100vh; padding: 28px 20px;
+    -webkit-font-smoothing: antialiased;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px;
   }
-  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
   .logo {
-    width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center;
-    background: linear-gradient(135deg, #9b74ff, #6a3ae6); box-shadow: 0 10px 28px -8px var(--accent);
+    width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #9b74ff, #6a3ae6); box-shadow: 0 12px 32px -8px var(--accent);
+    animation: pulse 1.6s ease-in-out infinite;
   }
-  h1 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
+  @keyframes pulse { 50% { transform: scale(0.94); opacity: 0.8; } }
+  h1 { margin: 0; font-size: 22px; }
   .sub { color: var(--text-muted); font-size: 13px; }
-  .panel {
-    background: color-mix(in srgb, var(--surface) 90%, transparent);
-    border: 1px solid var(--line-strong); border-radius: 16px; padding: 18px;
-  }
-  label { display: block; color: var(--text-muted); font-size: 13px; margin-bottom: 8px; }
-  input {
-    width: 100%; height: 48px; padding: 0 14px; border-radius: 11px; font: inherit; font-size: 16px;
-    border: 1px solid var(--line-strong); background: #0e0c13; color: var(--text); outline: none;
-    font-family: ui-monospace, "JetBrains Mono", monospace;
-  }
-  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(123 76 245 / 0.2); }
-  input::placeholder { color: var(--text-faint); }
-  button {
-    width: 100%; height: 48px; border-radius: 11px; font: inherit; font-weight: 600; font-size: 15px;
-    border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); margin-top: 12px;
-    display: flex; align-items: center; justify-content: center; gap: 9px;
-  }
-  button:active { transform: translateY(1px); }
-  button.primary { background: var(--accent); border-color: transparent; color: #fff; }
   .err {
-    display: none; margin-bottom: 14px; padding: 11px 13px; border-radius: 11px; font-size: 13px;
+    display: none; width: 100%; max-width: 520px; padding: 12px 14px; border-radius: 12px; font-size: 12px;
     background: var(--danger-soft); color: var(--danger-text); border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line-strong));
-    word-break: break-word;
+    white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, monospace; max-height: 50vh; overflow: auto;
   }
-  .help { margin-top: 18px; color: var(--text-faint); font-size: 13px; }
-  .help b { color: var(--text-muted); font-weight: 600; }
-  .or { display: flex; align-items: center; gap: 10px; color: var(--text-faint); font-size: 12px; margin: 16px 0 4px; }
-  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-  .ver { margin-top: 22px; text-align: center; color: var(--text-faint); font-size: 12px; }
+  button {
+    display: none; height: 46px; padding: 0 22px; border-radius: 11px; border: 0; font: inherit; font-weight: 600;
+    background: var(--accent); color: #fff;
+  }
+  .failed .logo { animation: none; }
+  .failed .err, .failed button { display: block; }
 </style>
 </head>
 <body>
-  <div class="brand">
-    <div class="logo">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M13 3 6 13h5l-1 8 7-10h-5z"/></svg>
-    </div>
-    <div>
-      <h1>SmartHub</h1>
-      <div class="sub">openHAB, Node-RED и MQTT в одном окне</div>
-    </div>
+  <div class="logo">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M13 3 6 13h5l-1 8 7-10h-5z"/></svg>
   </div>
-
+  <h1>SmartHub</h1>
+  <div class="sub" id="sub">Запуск…</div>
   <div class="err" id="err"></div>
-
-  <form class="panel" id="form">
-    <label for="addr">Адрес SmartHub на компьютере</label>
-    <input id="addr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.50:8787">
-    <button class="primary" type="submit">Подключиться</button>
-    <div class="or">или</div>
-    <button type="button" id="demo">Открыть демо с примерными данными</button>
-  </form>
-
-  <div class="help">
-    На компьютере откройте SmartHub → <b>Настройки</b> → включите <b>Доступ с телефона</b> и перезапустите программу.
-    Там же будет адрес, который нужно ввести здесь. Телефон и компьютер должны быть в одной сети.
-  </div>
-  <div class="ver" id="ver"></div>
-
+  <button onclick="location.reload()">Ещё раз</button>
 <script>
-  const app = window.SmartHubApp;
-  const addr = document.getElementById('addr');
-  const err = document.getElementById('err');
-  const q = new URLSearchParams(location.search);
-  if (q.get('error')) { err.textContent = q.get('error'); err.style.display = 'block'; }
-  if (app) {
-    addr.value = app.lastServer();
-    document.getElementById('ver').textContent = 'Версия ' + app.version();
+  const e = new URLSearchParams(location.search).get('error');
+  if (e) {
+    document.body.classList.add('failed');
+    document.getElementById('sub').textContent = 'Не получилось запустить';
+    document.getElementById('err').textContent = e;
+    document.querySelector('button').onclick = () => {
+      document.body.classList.remove('failed');
+      document.getElementById('sub').textContent = 'Запуск…';
+      window.SmartHubApp && window.SmartHubApp.retry();
+    };
   }
-  document.getElementById('form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (!app || !app.connect(addr.value)) {
-      err.textContent = 'Введите адрес, например 192.168.1.50:8787';
-      err.style.display = 'block';
-      addr.focus();
-    }
-  });
-  document.getElementById('demo').addEventListener('click', () => app && app.demo());
 </script>
 </body>
 </html>

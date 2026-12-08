@@ -42,6 +42,14 @@ android {
         }
     }
 
+    // The SmartHub engine (the Go program from the repository root) ships as libsmarthub.so per ABI,
+    // so Android unpacks it into the native library folder where it may be executed.
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
     buildFeatures {
         buildConfig true
     }

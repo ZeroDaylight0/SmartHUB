@@ -2,16 +2,21 @@ package io.github.zerodaylight0.smarthub;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.SharedPreferences;
+import android.content.ContentValues;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.View;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -21,26 +26,38 @@ import android.widget.FrameLayout;
 
 import androidx.webkit.WebViewAssetLoader;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * SmartHub for Android: the same interface as on the PC, in one window.
- * The start screen asks for the address of SmartHub in the home network
- * (or opens the demo with sample data that ships inside the app).
+ * SmartHub on the phone: the same Go engine as SmartHub.exe runs inside the app
+ * (MQTT, openHAB, Node-RED, discovery, wizard) and the same interface is shown in a WebView.
+ * No PC is needed.
  */
 public class MainActivity extends Activity {
 
+    private static final String ENGINE = "http://127.0.0.1:8787/";
     private static final String ASSETS = "https://appassets.androidplatform.net/assets/";
-    private static final String START = ASSETS + "start.html";
-    private static final String DEMO = ASSETS + "demo/index.html";
+    private static final int PICK_FILE = 1;
+
+    private static Process engine; // survives activity re-creation (rotation, theme change)
 
     private WebView web;
-    private SharedPreferences prefs;
     private WebViewAssetLoader assets;
+    private ValueCallback<Uri[]> pending;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        prefs = getSharedPreferences("smarthub", MODE_PRIVATE);
         assets = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
@@ -52,8 +69,7 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
 
-        // Android 11+: draw under the system bars ourselves and keep the page clear of them
-        // and of the keyboard (Android 15 makes this the only mode anyway)
+        // Android 11+: draw under the system bars and keep the page clear of them and of the keyboard
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -68,25 +84,105 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setLoadWithOverviewMode(false);
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         s.setAllowFileAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
         web.addJavascriptInterface(new Bridge(), "SmartHubApp");
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new Chrome());
         web.setWebViewClient(new Client());
 
-        if (state != null) {
+        if (state != null && engine != null && engine.isAlive()) {
             web.restoreState(state);
         } else {
-            String server = prefs.getString("server", "");
-            if (prefs.getBoolean("auto", false) && !server.isEmpty()) open(server);
-            else if (prefs.getBoolean("demo", false)) web.loadUrl(DEMO);
-            else showStart(null);
+            web.loadUrl(ASSETS + "start.html");
+            new Thread(this::startEngine, "engine").start();
         }
     }
+
+    // ---------- engine ----------
+
+    private void startEngine() {
+        if (!answers()) {
+            try {
+                if (engine != null) engine.destroy();
+                File exe = new File(getApplicationInfo().nativeLibraryDir, "libsmarthub.so");
+                ProcessBuilder pb = new ProcessBuilder(exe.getAbsolutePath());
+                pb.directory(getFilesDir());
+                pb.environment().put("SMARTHUB_NOWINDOW", "1");
+                pb.environment().put("SMARTHUB_HOME", getFilesDir().getAbsolutePath());
+                pb.environment().put("SMARTHUB_DNS", dnsServers());
+                pb.redirectErrorStream(true);
+                pb.redirectOutput(new File(getFilesDir(), "engine.out"));
+                engine = pb.start();
+            } catch (Exception e) {
+                fail("Не удалось запустить SmartHub: " + e.getMessage());
+                return;
+            }
+            long until = System.currentTimeMillis() + 20000;
+            while (!answers()) {
+                if (!engine.isAlive() || System.currentTimeMillis() > until) {
+                    fail("SmartHub не запустился.\n\n" + tail(new File(getFilesDir(), "engine.out")));
+                    return;
+                }
+                try {
+                    Thread.sleep(150);
+                } catch (InterruptedException ignored) {
+                    return;
+                }
+            }
+        }
+        runOnUiThread(() -> {
+            web.loadUrl(ENGINE);
+            web.clearHistory();
+        });
+    }
+
+    private static boolean answers() {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(ENGINE + "api/status").openConnection();
+            c.setConnectTimeout(300);
+            c.setReadTimeout(1000);
+            boolean ok = c.getResponseCode() == 200;
+            c.disconnect();
+            return ok;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** The phone's DNS servers: Android has no /etc/resolv.conf for the engine to read. */
+    private String dnsServers() {
+        List<String> out = new ArrayList<>();
+        try {
+            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+            Network n = cm.getActiveNetwork();
+            LinkProperties lp = n == null ? null : cm.getLinkProperties(n);
+            if (lp != null) for (InetAddress a : lp.getDnsServers()) out.add(a.getHostAddress());
+        } catch (Exception ignored) {
+        }
+        out.add("1.1.1.1");
+        return String.join(",", out);
+    }
+
+    private void fail(String text) {
+        runOnUiThread(() -> web.loadUrl(ASSETS + "start.html?error=" + Uri.encode(text)));
+    }
+
+    private static String tail(File f) {
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            long from = Math.max(0, r.length() - 1500);
+            byte[] b = new byte[(int) (r.length() - from)];
+            r.seek(from);
+            r.readFully(b);
+            return new String(b, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    // ---------- activity ----------
 
     @Override
     protected void onSaveInstanceState(Bundle out) {
@@ -97,7 +193,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        else moveTaskToBack(true); // keep the engine running, like minimizing the window on the PC
     }
 
     @Override
@@ -115,30 +211,19 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         web.destroy();
+        if (isFinishing() && engine != null) {
+            engine.destroy();
+            engine = null;
+        }
         super.onDestroy();
     }
 
-    private void open(String server) {
-        web.loadUrl(server);
-    }
-
-    private void showStart(String error) {
-        String url = START;
-        if (error != null) url += "?error=" + Uri.encode(error);
-        web.loadUrl(url);
-        web.clearHistory();
-    }
-
-    /** "192.168.1.50", "192.168.1.50:8787" or a full http:// address. */
-    static String normalize(String input) {
-        String s = input.trim();
-        if (s.isEmpty()) return "";
-        if (!s.matches("(?i)^https?://.*")) s = "http://" + s;
-        Uri u = Uri.parse(s);
-        if (u.getHost() == null || u.getHost().isEmpty()) return "";
-        int port = u.getPort();
-        String host = u.getHost().contains(":") ? "[" + u.getHost() + "]" : u.getHost();
-        return u.getScheme().toLowerCase() + "://" + host + ":" + (port > 0 ? port : 8787) + "/";
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_FILE || pending == null) return;
+        pending.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        pending = null;
     }
 
     private class Client extends WebViewClient {
@@ -146,56 +231,64 @@ public class MainActivity extends Activity {
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
             return assets.shouldInterceptRequest(req.getUrl());
         }
+    }
 
+    /** File picker for "Импорт из файла" in the settings. */
+    private class Chrome extends WebChromeClient {
         @Override
-        public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-            if (!req.isForMainFrame()) return;
-            String url = req.getUrl().toString();
-            if (url.startsWith(ASSETS)) return;
-            prefs.edit().putBoolean("auto", false).apply();
-            showStart("Не удалось открыть " + url + " (" + err.getDescription() + ")");
-        }
-
-        @Override
-        public void onPageFinished(WebView view, String url) {
-            // the server answered: open it straight away next time
-            String server = prefs.getString("server", "");
-            if (!server.isEmpty() && url.startsWith(server)) prefs.edit().putBoolean("auto", true).apply();
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            if (pending != null) pending.onReceiveValue(null);
+            pending = callback;
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            try {
+                startActivityForResult(Intent.createChooser(i, "Файл настроек SmartHub"), PICK_FILE);
+                return true;
+            } catch (Exception e) {
+                pending = null;
+                return false;
+            }
         }
     }
 
-    /** Called from the start screen and from the SmartHub settings page. */
+    /** Called from the page. */
     private class Bridge {
         @JavascriptInterface
-        public String lastServer() {
-            String s = prefs.getString("server", "");
-            return s.replaceFirst("^http://", "").replaceFirst("/$", "");
-        }
-
-        @JavascriptInterface
-        public boolean connect(String input) {
-            String server = normalize(input);
-            if (server.isEmpty()) return false;
-            prefs.edit().putString("server", server).putBoolean("demo", false).putBoolean("auto", false).apply();
-            runOnUiThread(() -> open(server));
-            return true;
-        }
-
-        @JavascriptInterface
-        public void demo() {
-            prefs.edit().putBoolean("demo", true).putBoolean("auto", false).apply();
-            runOnUiThread(() -> web.loadUrl(DEMO));
-        }
-
-        @JavascriptInterface
-        public void changeServer() {
-            prefs.edit().putBoolean("demo", false).putBoolean("auto", false).apply();
-            runOnUiThread(() -> showStart(null));
+        public void retry() {
+            new Thread(MainActivity.this::startEngine, "engine").start();
         }
 
         @JavascriptInterface
         public String version() {
             return BuildConfig.VERSION_NAME;
+        }
+
+        /** Saves a text file to Downloads, returns where it went or "" on failure. */
+        @JavascriptInterface
+        public String saveFile(String name, String text) {
+            byte[] data = text.getBytes(StandardCharsets.UTF_8);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    v.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (uri == null) return "";
+                    try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                        o.write(data);
+                    }
+                    return "Загрузки/" + name;
+                }
+                File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                File f = new File(dir, name);
+                try (FileOutputStream o = new FileOutputStream(f)) {
+                    o.write(data);
+                }
+                return f.getAbsolutePath();
+            } catch (Exception e) {
+                return "";
+            }
         }
     }
 }

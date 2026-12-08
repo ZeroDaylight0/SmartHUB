@@ -3,4 +3,4 @@ build/
 local.properties
 *.jks
 *.keystore
-app/src/main/assets/demo/
+app/src/main/jniLibs/
