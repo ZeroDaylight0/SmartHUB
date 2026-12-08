@@ -368,7 +368,7 @@ async function route(method, url, body) {
   const q = url.searchParams;
   const p = url.pathname.replace(/^.*\/api\//, '/api/');
   switch (`${method} ${p}`) {
-    case 'GET /api/config': return json({ config, proxies: {}, version: '1.2.0', demo: true, lan: ['192.168.1.50:8787'] });
+    case 'GET /api/config': return json({ config, proxies: {}, version: '1.3.0', demo: true, lan: ['192.168.1.50:8787'] });
     case 'PUT /api/config': config = body; return json({ ok: true });
     case 'GET /api/status': return json({ mqtt: true, openhab: true });
     case 'GET /api/oh/dashboard': {
