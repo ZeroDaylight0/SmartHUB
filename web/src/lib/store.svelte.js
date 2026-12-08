@@ -6,6 +6,7 @@ export const app = $state({
   config: null,
   proxies: {},
   version: '',
+  lan: [],
   mqtt: false,
   openhab: false,
   rate: 0,
@@ -41,6 +42,7 @@ export async function loadConfig() {
   app.config = r.config;
   app.proxies = r.proxies;
   app.version = r.version;
+  app.lan = r.lan || [];
 }
 
 export async function loadTopics() {

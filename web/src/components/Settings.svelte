@@ -11,6 +11,15 @@
   let nr = $state(null);
   let saving = $state(false);
 
+  // listening on 0.0.0.0 lets phones in the same network open SmartHub
+  const port = () => (c.listen.match(/:(\d+)$/) || [, '8787'])[1];
+  let phone = $state(/^(0\.0\.0\.0|\[::\]|):/.test(c.listen));
+  function setPhone(v) {
+    phone = v;
+    c.listen = (v ? '0.0.0.0:' : '127.0.0.1:') + port();
+  }
+  const inApp = typeof window !== 'undefined' && !!window.SmartHubApp;
+
   async function save() {
     saving = true;
     c.discovery.subnets = subnets.split(/[,\s]+/).map((s) => s.trim().replace(/\.$/, '')).filter(Boolean);
@@ -121,6 +130,17 @@
             <button class="btn icon danger" onclick={() => c.services.splice(i, 1)}><Icon name="trash" /></button>
           </div>
         {/each}
+        <label class="check"><input type="checkbox" checked={phone} onchange={(e) => setPhone(e.currentTarget.checked)} /> Доступ с телефона: открыть SmartHub для устройств в локальной сети (вступит в силу после перезапуска)</label>
+        {#if phone}
+          <div class="info">
+            {#if app.lan.length}В приложении SmartHub на телефоне введите адрес: {#each app.lan as a}<span class="badge mono">{a}</span>{/each}
+            {:else}Адрес появится здесь после перезапуска SmartHub.{/if}
+            <span class="faint">Пароля нет, поэтому включайте только в домашней сети.</span>
+          </div>
+        {/if}
+        {#if inApp}
+          <button class="btn" style="align-self:flex-start" onclick={() => window.SmartHubApp.changeServer()}><Icon name="globe" /> Подключиться к другому серверу</button>
+        {/if}
         <label class="check"><input type="checkbox" bind:checked={c.openInBrowser} /> Открывать SmartHub в браузере, а не в своём окне (вступит в силу после перезапуска)</label>
         <div class="faint small">Каждый сервис открывается вкладкой внутри SmartHub через локальный прокси, так что работают логины и вебсокеты. Home Assistant можно добавить сюда позже.</div>
       </section>

@@ -44,7 +44,7 @@ func main() {
 	if err != nil {
 		// most likely SmartHub is already running: just open its window
 		log.Printf("listen %s: %v, opening existing instance", c.Listen, err)
-		openWindow("http://" + c.Listen)
+		openWindow("http://" + localAddr(c.Listen))
 		os.Exit(0)
 	}
 
@@ -63,7 +63,7 @@ func main() {
 		files.ServeHTTP(w, r)
 	})
 
-	url := "http://" + ln.Addr().String()
+	url := "http://" + localAddr(ln.Addr().String())
 	log.Printf("SmartHub %s on %s", version, url)
 	if os.Getenv("SMARTHUB_NOWINDOW") != "" {
 		log.Fatal(http.Serve(ln, gzipMiddleware(mux)))
@@ -186,6 +186,47 @@ func handleEvents(w http.ResponseWriter, r *http.Request) {
 
 // ---------- helpers ----------
 
+// localAddr turns a listen address into one this PC can open: 0.0.0.0 / :: become 127.0.0.1.
+func localAddr(listen string) string {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return listen
+	}
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, port)
+}
+
+// lanAddrs lists the addresses a phone in the same network can use to reach SmartHub.
+// Empty when SmartHub only listens on this PC.
+func lanAddrs(listen string) []string {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return nil
+	}
+	if ip := net.ParseIP(host); host != "" && (ip == nil || !ip.IsUnspecified()) {
+		if ip != nil && ip.IsLoopback() || host == "localhost" {
+			return nil
+		}
+		return []string{net.JoinHostPort(host, port)}
+	}
+	var out []string
+	ifs, _ := net.Interfaces()
+	for _, ifc := range ifs {
+		if ifc.Flags&net.FlagUp == 0 || ifc.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, _ := ifc.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsPrivate() {
+				out = append(out, net.JoinHostPort(n.IP.String(), port))
+			}
+		}
+	}
+	return out
+}
+
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(v)
@@ -206,7 +247,7 @@ func routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/events", handleEvents)
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
 		c := getCfg()
-		writeJSON(w, map[string]any{"config": c, "version": version, "proxies": serviceProxyPorts()})
+		writeJSON(w, map[string]any{"config": c, "version": version, "proxies": serviceProxyPorts(), "lan": lanAddrs(c.Listen)})
 	})
 	mux.HandleFunc("PUT /api/config", func(w http.ResponseWriter, r *http.Request) {
 		c := defaultConfig()
