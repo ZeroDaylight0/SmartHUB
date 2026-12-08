@@ -1,12 +1,15 @@
 <script>
   // Lightweight canvas sparkline: no chart library for the overview cards.
+  import { view } from '../lib/view.svelte.js';
+
   let { data = [], color = '#a98bff', height = 42 } = $props();
   let canvas = $state();
   let w = $state(0);
 
   $effect(() => {
+    // redraw on new size and on a new pixel ratio (browser zoom, another monitor)
+    const dpr = view.dpr;
     if (!canvas || !w) return;
-    const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(height * dpr);
     const ctx = canvas.getContext('2d');
