@@ -116,13 +116,14 @@ Prefer a browser? Turn it on in Settings. The interface is also served at `http:
 
 ## Android app
 
-The same interface on your phone. SmartHub keeps running on the PC, the app connects to it over the home network.
+The full SmartHub on your phone, no PC needed. The app carries the same engine as the exe (MQTT, openHAB, Node-RED, discovery and the wizard) and the same interface, adapted to a small screen.
 
-1. On the PC, open **Settings**, turn on **Phone access** and restart SmartHub. Settings then show the address to use, for example `192.168.1.50:8787`.
-2. Install `SmartHub.apk` on the phone (allow installs from your browser or file manager when asked) and enter that address.
-3. No PC at hand? The app also has the demo with sample data built in.
+1. Install `SmartHub.apk` (allow installs from your browser or file manager when asked).
+2. Enter your openHAB, Node-RED and MQTT addresses in **Settings**, or move them from the PC: **Settings → Export settings** on the PC (or take `smarthub.config.json` next to the exe), send the file to the phone and use **Settings → Import from file** in the app.
 
-Phone access has no password, so turn it on only in a network you trust.
+The phone has to be in the same network as openHAB, Node-RED and the broker, just like the PC.
+
+The PC version can also be opened from a phone browser: turn on **Phone access** in Settings. It has no password, so use it only in a network you trust.
 
 ## Live demo
 
@@ -146,9 +147,12 @@ On Windows, `build.bat` does all of this.
 
 `npm run demo` (in `web`) opens the interface with sample data in a normal browser, without the Go backend or any real services. `npm run build:demo` builds the static page that GitHub Pages serves.
 
-The Android app lives in `android/` (Java, a single WebView). Build it with Gradle 8.14 and the Android SDK; put the demo build into `android/app/src/main/assets/demo` first if you want it inside the app:
+The Android app lives in `android/` (Java, a single WebView). The engine is this Go program, built for the phone and packed as `libsmarthub.so`; the app starts it and opens its interface. To build it you need Gradle 8.14 and the Android SDK:
 
 ```sh
+cd web && npm ci && npm run build && cd ..
+CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o android/app/src/main/jniLibs/arm64-v8a/libsmarthub.so .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags "-s -w" -o android/app/src/main/jniLibs/armeabi-v7a/libsmarthub.so .
 gradle -p android assembleRelease
 ```
 
@@ -178,6 +182,6 @@ SmartHub — быстрое окно для openHAB, Node-RED и MQTT. Один 
 - **Автодобавление**: по имени и IP создаёт узлы Node-RED, Thing, каналы, items, связи и блок с графиками в конце страницы `overview`. Режимы BMS и солнечных панелей. Ничего существующего не перезаписывается, страница сохраняется в `backups/` перед каждым изменением.
 - **Вкладки сервисов**: родные интерфейсы openHAB, Node-RED и Home Assistant внутри окна.
 
-**Android**: тот же интерфейс на телефоне. SmartHub работает на ПК, приложение подключается к нему по домашней сети: в настройках SmartHub на ПК включите «Доступ с телефона», перезапустите программу и введите показанный адрес в приложении. В приложении есть и встроенное демо.
+**Android**: полноценный SmartHub на телефоне, без компьютера. Внутри тот же движок и тот же интерфейс. Настройки можно перенести с ПК: «Настройки → Экспорт настроек» на ПК и «Импорт из файла» в приложении.
 
 Скачать: [Releases](https://github.com/ZeroDaylight0/SmartHUB/releases/latest). Попробовать в браузере: [демо](https://zerodaylight0.github.io/SmartHUB/).
