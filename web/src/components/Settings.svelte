@@ -18,7 +18,48 @@
     phone = v;
     c.listen = (v ? '0.0.0.0:' : '127.0.0.1:') + port();
   }
+  // inside the Android app SmartHub runs on the phone itself: no PC options there
   const inApp = typeof window !== 'undefined' && !!window.SmartHubApp;
+
+  // the same smarthub.config.json works on the PC and on the phone
+  function exportConfig() {
+    const text = JSON.stringify(app.config, null, 2);
+    if (inApp && window.SmartHubApp.saveFile) { // a WebView cannot download blobs: the app saves the file
+      const where = window.SmartHubApp.saveFile('smarthub.config.json', text);
+      if (where) toast('Сохранено: ' + where, 'ok', 5000);
+      else toast('Не удалось сохранить файл', 'error');
+      return;
+    }
+    const blob = new Blob([text], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'smarthub.config.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  let fileInput = $state();
+  async function importConfig(e) {
+    const f = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!f) return;
+    let v;
+    try { v = JSON.parse(await f.text()); } catch { toast('Это не файл настроек SmartHub', 'error'); return; }
+    if (!v || typeof v !== 'object' || !v.openhab || !v.mqtt) { toast('Это не файл настроек SmartHub', 'error'); return; }
+    // this device keeps its own address and window mode
+    const next = { ...JSON.parse(JSON.stringify(c)), ...v, listen: c.listen, openInBrowser: c.openInBrowser };
+    try {
+      await api.put('/api/config', next);
+      await loadConfig();
+      c = JSON.parse(JSON.stringify(app.config));
+      subnets = c.discovery.subnets.join(', ');
+      phone = /^(0\.0\.0\.0|\[::\]|):/.test(c.listen);
+      toast('Настройки загружены из ' + f.name, 'ok');
+      check();
+    } catch (err) { toast(err.message, 'error'); }
+  }
 
   async function save() {
     saving = true;
@@ -45,8 +86,11 @@
 
 <div class="wrap">
   <div class="page-head">
-    <div><h1>Настройки</h1><div class="sub">Хранятся в smarthub.config.json рядом с программой · версия {app.version}</div></div>
+    <div><h1>Настройки</h1><div class="sub">Хранятся в smarthub.config.json{inApp ? ' в приложении' : ' рядом с программой'} · версия {app.version}</div></div>
     <div class="grow"></div>
+    <button class="btn" onclick={() => fileInput.click()} title="Загрузить smarthub.config.json, например с компьютера"><Icon name="plus" /> Импорт из файла</button>
+    <button class="btn" onclick={exportConfig} title="Сохранить настройки в файл, чтобы перенести на другое устройство"><Icon name="external" /> Экспорт настроек</button>
+    <input type="file" accept=".json,application/json" hidden bind:this={fileInput} onchange={importConfig} />
     <button class="btn primary" onclick={save} disabled={saving}><Icon name="check" /> Сохранить</button>
   </div>
 
@@ -130,6 +174,7 @@
             <button class="btn icon danger" onclick={() => c.services.splice(i, 1)}><Icon name="trash" /></button>
           </div>
         {/each}
+        {#if !inApp}
         <label class="check"><input type="checkbox" checked={phone} onchange={(e) => setPhone(e.currentTarget.checked)} /> Доступ с телефона: открыть SmartHub для устройств в локальной сети (вступит в силу после перезапуска)</label>
         {#if phone}
           <div class="info">
@@ -138,10 +183,8 @@
             <span class="faint">Пароля нет, поэтому включайте только в домашней сети.</span>
           </div>
         {/if}
-        {#if inApp}
-          <button class="btn" style="align-self:flex-start" onclick={() => window.SmartHubApp.changeServer()}><Icon name="globe" /> Подключиться к другому серверу</button>
-        {/if}
         <label class="check"><input type="checkbox" bind:checked={c.openInBrowser} /> Открывать SmartHub в браузере, а не в своём окне (вступит в силу после перезапуска)</label>
+        {/if}
         <div class="faint small">Каждый сервис открывается вкладкой внутри SmartHub через локальный прокси, так что работают логины и вебсокеты. Home Assistant можно добавить сюда позже.</div>
       </section>
     </div>
