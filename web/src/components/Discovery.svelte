@@ -102,10 +102,12 @@
         <button class:on={tab === 'hidden'} onclick={() => (tab = 'hidden')}>Скрытые <span class="badge gray">{lists.hidden.length}</span></button>
       </div>
       <div class="grow"></div>
-      {#each ['all', 'tasmota', 'esphome', 'arduino', 'other'] as k}
-        <button class="chip" class:on={kind === k} onclick={() => (kind = k)}>{k === 'all' ? 'Все' : kinds[k]}</button>
-      {/each}
-      <div class="search" style="width:240px">
+      <div class="kinds">
+        {#each ['all', 'tasmota', 'esphome', 'arduino', 'other'] as k}
+          <button class="chip" class:on={kind === k} onclick={() => (kind = k)}>{k === 'all' ? 'Все' : kinds[k]}</button>
+        {/each}
+      </div>
+      <div class="search dsearch">
         <Icon name="search" size={15} />
         <input class="input" placeholder="IP, имя, топик" bind:value={q} />
       </div>
@@ -133,6 +135,7 @@
                 {#if d.lastSeen} · {timeAgo(d.lastSeen * 1000)}{/if}
               </div>
             </div>
+            <div class="acts">
             <a class="btn sm ghost" href={'http://' + d.ip} target="_blank" rel="noreferrer" title="Открыть веб-интерфейс"><Icon name="external" size={14} /></a>
             {#if tab !== 'hidden'}
               <button class="btn sm" class:primary={!d.known} onclick={() => addToWizard(d)}>
@@ -143,6 +146,7 @@
               <button class="btn sm" onclick={() => hide(d, false)}><Icon name="eye" size={14} /> Вернуть</button>
             {/if}
             <button class="btn sm ghost icon danger" title="Удалить из списка" onclick={() => remove(d)}><Icon name="trash" size={14} /></button>
+            </div>
           </div>
         {/each}
       {/if}
@@ -151,8 +155,8 @@
     <div class="panel manual">
       <Icon name="plus" />
       <span>Добавить вручную</span>
-      <input class="input mono" style="width:180px" placeholder="192.168.1.40" bind:value={manIP} />
-      <input class="input" style="width:220px" placeholder="Имя (необязательно)" bind:value={manName} />
+      <input class="input mono mip" placeholder="192.168.1.40" bind:value={manIP} />
+      <input class="input mname" placeholder="Имя (необязательно)" bind:value={manName} />
       <button class="btn" onclick={addManual} disabled={!manIP}>Добавить</button>
     </div>
   </div>
@@ -180,10 +184,31 @@
   .kind.arduino { background: #2a1f0e; color: #e5a13a; }
   .info { flex: 1; min-width: 0; }
   .nm { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+  .kinds { display: flex; gap: 6px; }
+  .dsearch { width: 240px; }
+  .acts { display: flex; align-items: center; gap: 6px; flex: none; }
+  .nm { flex-wrap: wrap; }
+  .info .mono { overflow-wrap: anywhere; }
+  .mip { width: 180px; }
+  .mname { width: 220px; }
   @media (max-width: 760px) {
-    .scroll { padding: 4px 10px 16px; }
+    .scroll { padding: 4px 10px 16px; gap: 10px; }
     .prog { padding: 0 10px 10px; }
-    .dev { flex-wrap: wrap; }
+    .bar2 { gap: 8px; }
+    .bar2 .grow { display: none; }
+    .tabs { width: 100%; }
+    .tabs button { flex: 1; justify-content: center; padding: 7px 6px; gap: 5px; }
+    .kinds { width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .kinds::-webkit-scrollbar { display: none; }
+    .dsearch { width: 100%; }
+    .dev { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 12px; row-gap: 10px; align-items: start; padding: 12px; }
+    .acts { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 10px; }
+    .acts .btn:not(.icon) { flex: 1; }
+    .acts a.btn { flex: none; }
+    .manual > :global(svg) { display: none; }
+    .manual > span { width: 100%; font-weight: 600; }
+    .mip, .mname { width: 100%; }
+    .manual .btn { width: 100%; }
   }
   .manual { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; }
 </style>
