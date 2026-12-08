@@ -14,6 +14,7 @@ jobs:
     runs-on: windows-latest
     outputs:
       version: ${{ steps.ver.outputs.v }}
+      new: ${{ steps.ver.outputs.new }}
     steps:
       - name: Get sources
         shell: bash
@@ -43,7 +44,15 @@ jobs:
       - name: Read version
         id: ver
         shell: bash
-        run: echo "v=$(sed -n 's/^var version = "\(.*\)"/\1/p' main.go)" >> "$GITHUB_OUTPUT"
+        run: |
+          v=$(sed -n 's/^var version = "\(.*\)"/\1/p' main.go)
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+          # main.go changes without a version bump must not touch the existing release
+          if git ls-remote --exit-code --tags "https://github.com/${{ github.repository }}.git" "refs/tags/v$v" > /dev/null; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -110,6 +119,7 @@ jobs:
 
   publish:
     needs: [exe, apk]
+    if: needs.exe.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
