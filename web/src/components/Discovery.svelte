@@ -3,6 +3,7 @@
   import { api, timeAgo } from '../lib/api.js';
   import { app, onDiscovery, toast } from '../lib/store.svelte.js';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n.js';
 
   let devices = $state([]);
   let scanning = $state(false);
@@ -28,7 +29,7 @@
     try {
       const r = await api.post('/api/discovery/scan');
       scanning = true; // already running counts too: the progress keeps coming
-      if (!r.started) toast('Сканирование уже идёт', 'info');
+      if (!r.started) toast(t('Сканирование уже идёт'), 'info');
     } catch (e) { toast(e.message, 'error'); }
   }
 
@@ -68,23 +69,23 @@
     return 'http://' + d.ip + (p && p !== 80 ? ':' + p : '');
   };
   async function addManual() {
-    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(manIP.trim())) { toast('Введите IP-адрес вида 192.168.1.40', 'error'); return; }
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(manIP.trim())) { toast(t('Введите IP-адрес вида 192.168.1.40'), 'error'); return; }
     try {
       const d = await api.post('/api/discovery/manual', { ip: manIP, name: manName });
       devices = [...devices.filter((x) => x.ip !== d.ip), d];
       manIP = ''; manName = '';
-      toast('Устройство добавлено', 'ok');
+      toast(t('Устройство добавлено'), 'ok');
     } catch (e) { toast(e.message, 'error'); }
   }
 
-  const kinds = { tasmota: 'Tasmota', esphome: 'ESPHome', arduino: 'Arduino', other: 'Другое' };
+  const kinds = { tasmota: 'Tasmota', esphome: 'ESPHome', arduino: 'Arduino', other: t('Другое') };
 
   onMount(() => {
     load();
     return onDiscovery((m) => {
       if (m.total) progress = { done: m.done, total: m.total };
       if (m.found) liveFound++;
-      if (m.finished) { scanning = false; load(); toast(`Сканирование завершено: найдено ${m.count}`, 'ok'); }
+      if (m.finished) { scanning = false; load(); toast(t('Сканирование завершено: найдено {0}', m.count), 'ok'); }
     });
   });
 </script>
@@ -92,47 +93,47 @@
 <div class="wrap">
   <div class="page-head">
     <div>
-      <h1>Автообнаружение</h1>
-      <div class="sub">Подсети {app.config?.discovery?.subnets?.map((s) => `${s}.${app.config.discovery.from}–${app.config.discovery.to}`).join(', ')} · порт {app.config?.discovery?.port}</div>
+      <h1>{t('Автообнаружение')}</h1>
+      <div class="sub">{t('Подсети')} {app.config?.discovery?.subnets?.map((s) => `${s}.${app.config.discovery.from}–${app.config.discovery.to}`).join(', ')} {t('· порт')} {app.config?.discovery?.port}</div>
     </div>
     <div class="grow"></div>
     <button class="btn primary" onclick={scan} disabled={scanning}>
-      <Icon name={scanning ? 'sync' : 'radar'} class={scanning ? 'spin' : ''} /> {scanning ? 'Сканирую…' : 'Сканировать сеть'}
+      <Icon name={scanning ? 'sync' : 'radar'} class={scanning ? 'spin' : ''} /> {scanning ? t('Сканирую…') : t('Сканировать сеть')}
     </button>
   </div>
 
   {#if scanning}
     <div class="prog">
       <div class="bar"><div style="width:{progress.total ? (progress.done / progress.total) * 100 : 3}%"></div></div>
-      <span class="faint small mono">{progress.done}/{progress.total} · найдено {liveFound}</span>
+      <span class="faint small mono">{progress.done}/{progress.total} {t('· найдено')} {liveFound}</span>
     </div>
   {/if}
 
   <div class="scroll">
     <div class="bar2">
       <div class="tabs">
-        <button class:on={tab === 'new'} onclick={() => (tab = 'new')}>Новые <span class="badge">{lists.new.length}</span></button>
-        <button class:on={tab === 'current'} onclick={() => (tab = 'current')}>Текущие <span class="badge gray">{lists.current.length}</span></button>
-        <button class:on={tab === 'hidden'} onclick={() => (tab = 'hidden')}>Скрытые <span class="badge gray">{lists.hidden.length}</span></button>
+        <button class:on={tab === 'new'} onclick={() => (tab = 'new')}>{t('Новые')} <span class="badge">{lists.new.length}</span></button>
+        <button class:on={tab === 'current'} onclick={() => (tab = 'current')}>{t('Текущие')} <span class="badge gray">{lists.current.length}</span></button>
+        <button class:on={tab === 'hidden'} onclick={() => (tab = 'hidden')}>{t('Скрытые')} <span class="badge gray">{lists.hidden.length}</span></button>
       </div>
       <div class="grow"></div>
       <div class="kinds">
         {#each ['all', 'tasmota', 'esphome', 'arduino', 'other'] as k}
-          <button class="chip" class:on={kind === k} onclick={() => (kind = k)}>{k === 'all' ? 'Все' : kinds[k]}</button>
+          <button class="chip" class:on={kind === k} onclick={() => (kind = k)}>{k === 'all' ? t('Все') : kinds[k]}</button>
         {/each}
       </div>
       <div class="search dsearch">
         <Icon name="search" size={15} />
-        <input class="input" placeholder="IP, имя, топик" bind:value={q} />
+        <input class="input" placeholder={t('IP, имя, топик')} bind:value={q} />
       </div>
     </div>
 
     <div class="panel list">
       {#if !shown.length}
         <div class="empty">
-          {#if !devices.length}<Icon name="radar" size={28} /> Нажмите «Сканировать сеть», чтобы найти устройства
-          {:else if tab === 'new'}Новых устройств нет. Всё найденное уже есть в openHAB или скрыто.
-          {:else}Пусто{/if}
+          {#if !devices.length}<Icon name="radar" size={28} /> {t('Нажмите «Сканировать сеть», чтобы найти устройства')}
+          {:else if tab === 'new'}{t('Новых устройств нет. Всё найденное уже есть в openHAB или скрыто.')}
+          {:else}{t('Пусто')}{/if}
         </div>
       {:else}
         {#each shown as d (d.ip)}
@@ -141,8 +142,8 @@
             <div class="info">
               <div class="nm">{cleanName(d.name) || d.ip}
                 <span class="badge gray">{kinds[d.kind] || d.kind}</span>
-                {#if d.manual}<span class="badge">вручную</span>{/if}
-                {#if !d.online}<span class="badge err">не в сети</span>{/if}
+                {#if d.manual}<span class="badge">{t('вручную')}</span>{/if}
+                {#if !d.online}<span class="badge err">{t('не в сети')}</span>{/if}
               </div>
               <div class="faint small mono">
                 {d.ip}{#if d.topic} · topic {d.topic}{/if}{#if d.version} · v{d.version}{/if}{#if d.thingUid} · {d.thingUid}{/if}
@@ -150,16 +151,16 @@
               </div>
             </div>
             <div class="acts">
-            <a class="btn sm ghost" href={webUrl(d)} target="_blank" rel="noreferrer" title="Открыть веб-интерфейс"><Icon name="external" size={14} /></a>
+            <a class="btn sm ghost" href={webUrl(d)} target="_blank" rel="noreferrer" title={t('Открыть веб-интерфейс')}><Icon name="external" size={14} /></a>
             {#if tab !== 'hidden'}
               <button class="btn sm" class:primary={!d.known} onclick={() => addToWizard(d)}>
-                <Icon name="plus" size={14} /> {d.known ? 'Добавить значения' : 'Добавить'}
+                <Icon name="plus" size={14} /> {d.known ? t('Добавить значения') : t('Добавить')}
               </button>
-              <button class="btn sm ghost icon" title="Скрыть (не подходит)" onclick={() => hide(d, true)}><Icon name="eyeOff" size={14} /></button>
+              <button class="btn sm ghost icon" title={t('Скрыть (не подходит)')} onclick={() => hide(d, true)}><Icon name="eyeOff" size={14} /></button>
             {:else}
-              <button class="btn sm" onclick={() => hide(d, false)}><Icon name="eye" size={14} /> Вернуть</button>
+              <button class="btn sm" onclick={() => hide(d, false)}><Icon name="eye" size={14} /> {t('Вернуть')}</button>
             {/if}
-            <button class="btn sm ghost icon danger" title="Удалить из списка" onclick={() => remove(d)}><Icon name="trash" size={14} /></button>
+            <button class="btn sm ghost icon danger" title={t('Удалить из списка')} onclick={() => remove(d)}><Icon name="trash" size={14} /></button>
             </div>
           </div>
         {/each}
@@ -168,10 +169,10 @@
 
     <div class="panel manual">
       <Icon name="plus" />
-      <span>Добавить вручную</span>
+      <span>{t('Добавить вручную')}</span>
       <input class="input mono mip" placeholder="192.168.1.40" bind:value={manIP} />
-      <input class="input mname" placeholder="Имя (необязательно)" bind:value={manName} />
-      <button class="btn" onclick={addManual} disabled={!manIP}>Добавить</button>
+      <input class="input mname" placeholder={t('Имя (необязательно)')} bind:value={manName} />
+      <button class="btn" onclick={addManual} disabled={!manIP}>{t('Добавить')}</button>
     </div>
   </div>
 </div>

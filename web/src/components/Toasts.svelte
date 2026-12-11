@@ -1,14 +1,15 @@
 <script>
   import { app, dismiss } from '../lib/store.svelte.js';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n.js';
 </script>
 
 <div class="toasts">
-  {#each app.toasts as t (t.id)}
-    <div class="toast {t.kind}" role={t.kind === 'error' ? 'alert' : 'status'}>
-      <Icon name={t.kind === 'error' ? 'warning' : t.kind === 'ok' ? 'check' : 'info'} size={15} />
-      <span class="tx">{t.text}</span>
-      <button class="x" title="Закрыть" onclick={() => dismiss(t.id)}><Icon name="close" size={13} /></button>
+  {#each app.toasts as n (n.id)}
+    <div class="toast {n.kind}" role={n.kind === 'error' ? 'alert' : 'status'}>
+      <Icon name={n.kind === "error" ? "warning" : n.kind === "ok" ? "check" : "info"} size={15} />
+      <span class="tx">{n.text}</span>
+      <button class="x" title={t('Закрыть')} onclick={() => dismiss(n.id)}><Icon name="close" size={13} /></button>
     </div>
   {/each}
 </div>

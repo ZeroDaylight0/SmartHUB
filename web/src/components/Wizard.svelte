@@ -3,6 +3,7 @@
   import { api } from '../lib/api.js';
   import { app, toast } from '../lib/store.svelte.js';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n.js';
 
   const MAIN = [
     { key: 'voltage', title: 'Voltage', unit: 'V', re: /(^|\.)voltage$/i },
@@ -59,11 +60,11 @@
     return p.length === 4 && p.every((x) => x !== '') ? `${p[2]}_${p[3]}` : '';
   }
   function ident(s) {
-    const t = { а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya' };
+    const tr = { а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya' };
     let o = '';
     for (const ch of s || '') {
       const lo = ch.toLowerCase();
-      if (lo in t) { let r = t[lo]; if (lo !== ch && r) r = r[0].toUpperCase() + r.slice(1); o += r; } else o += ch;
+      if (lo in tr) { let r = tr[lo]; if (lo !== ch && r) r = r[0].toUpperCase() + r.slice(1); o += r; } else o += ch;
     }
     return o.replace(/[^A-Za-z0-9_]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
   }
@@ -131,9 +132,9 @@
     } catch {}
     if (!sample && app.wizardPrefill?.sensors) {
       sample = app.wizardPrefill.sensors;
-      sampleFrom = 'веб-интерфейс устройства (Status 8)';
+      sampleFrom = t('веб-интерфейс устройства (Status 8)');
     }
-    if (!sample) toast('Пока нет JSON в ' + srcTopic + '. Подождите телеметрию или укажите поля вручную.', 'info', 5000);
+    if (!sample) toast(t('Пока нет JSON в ') + srcTopic + t('. Подождите телеметрию или укажите поля вручную.'), 'info', 5000);
   }
 
   async function loadFlows() {
@@ -168,9 +169,9 @@
   async function apply() {
     busy = true;
     try {
-      if (JSON.stringify(buildReq()) !== planKey) { plan = null; toast('Форма изменилась: посмотрите предпросмотр ещё раз', 'info'); busy = false; return; }
+      if (JSON.stringify(buildReq()) !== planKey) { plan = null; toast(t('Форма изменилась: посмотрите предпросмотр ещё раз'), 'info'); busy = false; return; }
       result = await api.post('/api/wizard/apply', buildReq());
-      toast(result.ok ? 'Устройство добавлено' : 'Готово, но с ошибками', result.ok ? 'ok' : 'error');
+      toast(result.ok ? t('Устройство добавлено') : t('Готово, но с ошибками'), result.ok ? 'ok' : 'error');
     } catch (e) { toast(e.message, 'error', 6000); }
     busy = false;
   }
@@ -201,22 +202,22 @@
     {#if f.sel[d.key]}
       <div class="vfields">
         <div class="fcol unit">
-          <span class="mini">ед.</span>
+          <span class="mini">{t('ед.')}</span>
           <input class="input sm" value={f.units[d.key] ?? d.unit} oninput={(e) => (f.units[d.key] = e.currentTarget.value)} />
         </div>
         <div class="fcol grow">
-          <span class="mini">топик для openHAB</span>
+          <span class="mini">{t('топик для openHAB')}</span>
           <input class="input sm mono" value={f.topics[d.key] || defTopic(d.key)} oninput={(e) => (f.topics[d.key] = e.currentTarget.value)} />
         </div>
         {#if f.nr}
           <div class="fcol path">
-            <span class="mini">поле в JSON</span>
-            <input class="input sm mono" list="jsonfields" placeholder="напр. ENERGY.Voltage"
+            <span class="mini">{t('поле в JSON')}</span>
+            <input class="input sm mono" list="jsonfields" placeholder={t('напр. ENERGY.Voltage')}
               value={f.paths[d.key] ?? guess(d.re) ?? ''} oninput={(e) => (f.paths[d.key] = e.currentTarget.value)} />
           </div>
         {/if}
       </div>
-      <div class="iname mono faint">item: {nameId || 'Имя'}_{d.key}_{id || 'IP'}</div>
+      <div class="iname mono faint">item: {nameId || t('Имя')}_{d.key}_{id || 'IP'}</div>
     {/if}
   </div>
 {/snippet}
@@ -228,53 +229,53 @@
 <div class="wrap">
   <div class="page-head">
     <div>
-      <h1>Автодобавление</h1>
-      <div class="sub">Thing, каналы, items, связи и графики на странице «{cfg?.openhab?.page}» за один раз</div>
+      <h1>{t('Автодобавление')}</h1>
+      <div class="sub">{t('Thing, каналы, items, связи и графики на странице «')}{cfg?.openhab?.page}{t('» за один раз')}</div>
     </div>
     <div class="grow"></div>
-    <button class="btn" onclick={reset}><Icon name="trash" /> Очистить</button>
+    <button class="btn" onclick={reset}><Icon name="trash" /> {t('Очистить')}</button>
   </div>
 
   <div class="scroll">
     <div class="cols">
       <div class="form">
         <section class="panel sec">
-          <div class="sh"><span class="num">1</span> Устройство</div>
+          <div class="sh"><span class="num">1</span> {t('Устройство')}</div>
           <div class="g3">
-            <div><span class="label">Имя устройства</span><input class="input" placeholder="KRAFT20A" bind:value={f.name} /></div>
-            <div><span class="label">IP-адрес</span><input class="input mono" placeholder="192.168.1.34" bind:value={f.ip} /></div>
-            <div><span class="label">ID в openHAB</span>
+            <div><span class="label">{t('Имя устройства')}</span><input class="input" placeholder="KRAFT20A" bind:value={f.name} /></div>
+            <div><span class="label">{t('IP-адрес')}</span><input class="input mono" placeholder="192.168.1.34" bind:value={f.ip} /></div>
+            <div><span class="label">{t('ID в openHAB')}</span>
               <input class="input mono" value={id} oninput={(e) => { f.idTouched = true; f.deviceId = e.currentTarget.value; }} />
             </div>
           </div>
-          <div class="faint small">Thing: <span class="mono">mqtt:topic:{cfg?.openhab?.bridgeId || '<брокер>'}:{id || '…'}</span> · блок на странице: <b>{f.name || 'Имя'} {f.ip || 'IP'}</b></div>
+          <div class="faint small">Thing: <span class="mono">mqtt:topic:{cfg?.openhab?.bridgeId || t('<брокер>')}:{id || '…'}</span> {t('· блок на странице:')} <b>{f.name || t('Имя')} {f.ip || 'IP'}</b></div>
         </section>
 
         <section class="panel sec">
-          <div class="sh"><span class="num">2</span> Откуда брать данные
+          <div class="sh"><span class="num">2</span> {t('Откуда брать данные')}
             <div class="grow"></div>
-            <label class="switch" title="Разбирать JSON через Node-RED"><input type="checkbox" bind:checked={f.nr} /></label>
-            <span class="small">{f.nr ? 'JSON через Node-RED' : 'готовые топики'}</span>
+            <label class="switch" title={t('Разбирать JSON через Node-RED')}><input type="checkbox" bind:checked={f.nr} /></label>
+            <span class="small">{f.nr ? t('JSON через Node-RED') : t('готовые топики')}</span>
           </div>
           {#if f.nr}
             <div class="g2">
-              <div><span class="label">Топик с JSON от устройства</span>
+              <div><span class="label">{t('Топик с JSON от устройства')}</span>
                 <input class="input mono" value={srcTopic} oninput={(e) => { f.sourceTouched = true; f.sourceTopic = e.currentTarget.value; }} />
               </div>
-              <div><span class="label">Поток Node-RED</span>
+              <div><span class="label">{t('Поток Node-RED')}</span>
                 <select class="input" bind:value={f.flowId}>
-                  {#if cfg?.nodered?.flowId}<option value="">По умолчанию ({cfg.nodered.flowId})</option>{:else}<option value="" disabled>Выберите поток</option>{/if}
+                  {#if cfg?.nodered?.flowId}<option value="">{t('По умолчанию (')}{cfg.nodered.flowId})</option>{:else}<option value="" disabled>{t('Выберите поток')}</option>{/if}
                   {#each flows as fl}<option value={fl.id}>{fl.label} ({fl.id})</option>{/each}
-                  <option value="new">+ Создать новый поток</option>
+                  <option value="new">{t('+ Создать новый поток')}</option>
                 </select>
               </div>
             </div>
             {#if f.flowId === 'new'}
-              <div><span class="label">Название нового потока</span><input class="input" placeholder={f.name || 'Новый поток'} bind:value={f.newLabel} /></div>
+              <div><span class="label">{t('Название нового потока')}</span><input class="input" placeholder={f.name || t('Новый поток')} bind:value={f.newLabel} /></div>
             {/if}
             <div class="sample">
-              <button class="btn sm" onclick={loadSample}><Icon name="search" size={14} /> Посмотреть JSON устройства</button>
-              {#if sample}<span class="faint small">из {sampleFrom}: найдено {fields.length} числовых полей, подставлены автоматически</span>{/if}
+              <button class="btn sm" onclick={loadSample}><Icon name="search" size={14} /> {t('Посмотреть JSON устройства')}</button>
+              {#if sample}<span class="faint small">{t('из')} {sampleFrom}{t(': найдено')} {fields.length} {t('числовых полей, подставлены автоматически')}</span>{/if}
             </div>
             {#if sample}
               <div class="fieldlist">
@@ -282,31 +283,31 @@
               </div>
             {/if}
           {:else}
-            <div class="faint small">Устройство (например, ESPHome) уже публикует каждое значение в свой топик. Node-RED не нужен, укажите топики ниже.</div>
-            <div><span class="label">Базовый топик (к нему добавится /voltage, /current…)</span>
+            <div class="faint small">{t('Устройство (например, ESPHome) уже публикует каждое значение в свой топик. Node-RED не нужен, укажите топики ниже.')}</div>
+            <div><span class="label">{t('Базовый топик (к нему добавится /voltage, /current…)')}</span>
               <input class="input mono" value={srcTopic} oninput={(e) => { f.sourceTouched = true; f.sourceTopic = e.currentTarget.value; }} />
             </div>
           {/if}
         </section>
 
         <section class="panel sec">
-          <div class="sh"><span class="num">3</span> Что снимать</div>
+          <div class="sh"><span class="num">3</span> {t('Что снимать')}</div>
           <div class="vals">{#each MAIN as d}{@render valueRow(d)}{/each}</div>
         </section>
 
         <section class="panel sec" class:dim={!f.bms}>
-          <div class="sh"><Icon name="battery" /> Режим BMS
+          <div class="sh"><Icon name="battery" /> {t('Режим BMS')}
             <div class="grow"></div>
             <label class="switch"><input type="checkbox" bind:checked={f.bms} onchange={() => { if (f.bms) { f.sel.voltage = true; f.sel.current = true; } }} /></label>
           </div>
           {#if f.bms}
             <div class="g2">
-              <div><span class="label">Количество ячеек</span>
+              <div><span class="label">{t('Количество ячеек')}</span>
                 <input class="input" type="number" min="1" max="32" bind:value={f.cells} />
               </div>
               {#if f.nr}
-                <div><span class="label">Поле ячейки в JSON ({'{i}'} = номер с 1, {'{i0}'} = с 0)</span>
-                  <input class="input mono" list="jsonfields" placeholder="авто, напр. JKBMS.Cell{'{i}'}" bind:value={f.cellPath} />
+                <div><span class="label">{t('Поле ячейки в JSON (')}{'{i}'} {t('= номер с 1,')} {'{i0}'} {t('= с 0)')}</span>
+                  <input class="input mono" list="jsonfields" placeholder={t('авто, напр. JKBMS.Cell{i}')} bind:value={f.cellPath} />
                 </div>
               {/if}
             </div>
@@ -315,17 +316,17 @@
                 <div class="cell">
                   <span class="mini">Cell {i}</span>
                   <input class="input sm mono" value={f.topics['cell' + i] || defTopic('cell' + i)} oninput={(e) => (f.topics['cell' + i] = e.currentTarget.value)} />
-                  {#if f.nr}<input class="input sm mono" list="jsonfields" placeholder="поле JSON" value={f.paths['cell' + i] ?? cellGuess(i) ?? ''} oninput={(e) => (f.paths['cell' + i] = e.currentTarget.value)} />{/if}
+                  {#if f.nr}<input class="input sm mono" list="jsonfields" placeholder={t('поле JSON')} value={f.paths['cell' + i] ?? cellGuess(i) ?? ''} oninput={(e) => (f.paths['cell' + i] = e.currentTarget.value)} />{/if}
                 </div>
               {/each}
             </div>
-            <div class="faint small">Создаются графики каждой ячейки, общее напряжение и ток, и сводная карточка <b>{cellCount}cells_in_1graph</b>: на ней общее напряжение, а при открытии все ячейки на одном графике.</div>
+            <div class="faint small">{t('Создаются графики каждой ячейки, общее напряжение и ток, и сводная карточка')} <b>{cellCount}cells_in_1graph</b>{t(': на ней общее напряжение, а при открытии все ячейки на одном графике.')}</div>
             <div class="vals">{#each BMS as d}{@render valueRow(d)}{/each}</div>
           {/if}
         </section>
 
         <section class="panel sec" class:dim={!f.solar}>
-          <div class="sh"><Icon name="sun" /> Солнечные панели
+          <div class="sh"><Icon name="sun" /> {t('Солнечные панели')}
             <div class="grow"></div>
             <label class="switch"><input type="checkbox" bind:checked={f.solar} onchange={() => { if (f.solar) for (const d of SOLAR) f.sel[d.key] = true; }} /></label>
           </div>
@@ -335,19 +336,19 @@
 
       <div class="side">
         <section class="panel sec sticky">
-          <div class="sh"><Icon name="check" /> Итог</div>
+          <div class="sh"><Icon name="check" /> {t('Итог')}</div>
           <div class="sum">
-            <div><span class="faint">Значений</span><b>{values.length}</b></div>
-            <div><span class="faint">Node-RED</span><b>{f.nr ? 'да' : 'нет'}</b></div>
+            <div><span class="faint">{t('Значений')}</span><b>{values.length}</b></div>
+            <div><span class="faint">Node-RED</span><b>{f.nr ? t('да') : t('нет')}</b></div>
           </div>
-          <label class="check"><input type="checkbox" bind:checked={f.addToPage} /> Добавить графики в конец страницы «{cfg?.openhab?.page}»</label>
+          <label class="check"><input type="checkbox" bind:checked={f.addToPage} /> {t('Добавить графики в конец страницы «')}{cfg?.openhab?.page}»</label>
           <button class="btn" onclick={preview} disabled={busy || !f.name || !f.ip || !values.length}>
-            <Icon name="eye" /> Предпросмотр
+            <Icon name="eye" /> {t('Предпросмотр')}
           </button>
           <button class="btn primary" onclick={apply} disabled={busy || !plan}>
-            {#if busy}<Icon name="sync" class="spin" />{:else}<Icon name="zap" />{/if} Создать
+            {#if busy}<Icon name="sync" class="spin" />{:else}<Icon name="zap" />{/if} {t('Создать')}
           </button>
-          {#if !plan}<div class="faint small">Сначала посмотрите, что будет создано. Существующие Things, items и блоки не перезаписываются.</div>{/if}
+          {#if !plan}<div class="faint small">{t('Сначала посмотрите, что будет создано. Существующие Things, items и блоки не перезаписываются.')}</div>{/if}
 
           {#if result}
             <div class="steps">
@@ -365,23 +366,23 @@
 
     {#if plan}
       <section class="panel sec planbox">
-        <div class="sh"><Icon name="eye" /> Будет создано</div>
+        <div class="sh"><Icon name="eye" /> {t('Будет создано')}</div>
         {#if plan.warnings?.length}
           <div class="warns">{#each plan.warnings as w}<div><Icon name="warning" size={14} /> {w}</div>{/each}</div>
         {/if}
-        <div class="small">Thing <span class="mono">{plan.thingUid}</span> «{plan.thingLabel}» {#if plan.thingExists}<span class="badge warn">уже есть, добавлю каналы</span>{:else}<span class="badge ok">новый</span>{/if}</div>
+        <div class="small">Thing <span class="mono">{plan.thingUid}</span> «{plan.thingLabel}» {#if plan.thingExists}<span class="badge warn">{t('уже есть, добавлю каналы')}</span>{:else}<span class="badge ok">{t('новый')}</span>{/if}</div>
         {#if plan.nodered}<div class="small">Node-RED: {plan.nodered}</div>{/if}
         <table>
-          <thead><tr><th>Item</th><th>Подпись</th><th>Ед.</th><th>Топик</th><th></th></tr></thead>
+          <thead><tr><th>Item</th><th>{t('Подпись')}</th><th>{t('Ед.')}</th><th>{t('Топик')}</th><th></th></tr></thead>
           <tbody>
             {#each plan.items as it}
               <tr><td class="mono">{it.name}</td><td>{it.label}</td><td>{it.unit}</td><td class="mono faint">{it.topic}</td>
-                <td>{#if it.exists}<span class="badge warn">есть</span>{:else}<span class="badge ok">новый</span>{/if}</td></tr>
+                <td>{#if it.exists}<span class="badge warn">{t('есть')}</span>{:else}<span class="badge ok">{t('новый')}</span>{/if}</td></tr>
             {/each}
           </tbody>
         </table>
         {#if f.addToPage}
-          <div class="small">Блок, который добавится в конец страницы {#if plan.blockExists}<span class="badge warn">уже есть, пропущу</span>{/if}</div>
+          <div class="small">{t('Блок, который добавится в конец страницы')} {#if plan.blockExists}<span class="badge warn">{t('уже есть, пропущу')}</span>{/if}</div>
           <pre class="yaml mono">{plan.blockYaml}</pre>
         {/if}
       </section>

@@ -53,6 +53,7 @@ About 9 MB, no installer, no runtime to set up. Runs on any Windows PC in your n
 - **Many series on one chart.** Cards with several `actionAnalyzerItems` draw them together, for example every battery cell.
 - **Search and folding.** Find a device or a value (press `/`), collapse the blocks you don't need.
 - **Keyboard.** `Alt+1…4` switch screens, `Alt+0` opens the settings.
+- **Light or dark, Russian or English.** Switch the theme (dark, light or follow the system) and the language in the side panel.
 
 ### MQTT Explorer
 - **Every topic as a tree**, with search by topic and by payload.
@@ -178,7 +179,7 @@ New releases are built by GitHub Actions: change `version` in `main.go` and push
 
 SmartHub — быстрое окно для openHAB, Node-RED и MQTT. Один переносимый exe без установки, работает на любом ПК с Windows в локальной сети.
 
-- **Дашборд**: блоки и карточки со страницы openHAB `overview` без пустых мест, живые значения, графики за сутки на каждой карточке, полный график от часа до года с выгрузкой в CSV, все ячейки батареи на одном графике. Избранные карточки (значок булавки) собираются в блок «Избранное» сверху, на карточке видно изменение за сутки. `/` открывает поиск, `Alt+1…4` переключают экраны, `Alt+0` открывает настройки.
+- **Дашборд**: блоки и карточки со страницы openHAB `overview` без пустых мест, живые значения, графики за сутки на каждой карточке, полный график от часа до года с выгрузкой в CSV, все ячейки батареи на одном графике. Избранные карточки (значок булавки) собираются в блок «Избранное» сверху, на карточке видно изменение за сутки. `/` открывает поиск, `Alt+1…4` переключают экраны, `Alt+0` открывает настройки. Тёмная, светлая или системная тема и английский язык интерфейса переключаются в боковой панели.
 - **MQTT Explorer**: дерево топиков с поиском по названию и содержимому, подсветка JSON, сравнение с прошлым сообщением, графики числовых топиков, публикация и удаление retained.
 - **Автообнаружение**: сканирует подсети на порту 80, находит Tasmota, ESPHome и Arduino, делит на новые, текущие и скрытые, добавление вручную.
 - **Автодобавление**: по имени и IP создаёт узлы Node-RED, Thing, каналы, items, связи и блок с графиками в конце страницы `overview`. Режимы BMS и солнечных панелей. Ничего существующего не перезаписывается, страница сохраняется в `backups/` перед каждым изменением.

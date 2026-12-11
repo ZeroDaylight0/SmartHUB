@@ -6,6 +6,7 @@
   import Icon from './Icon.svelte';
   import { tooltipPlugin } from '../lib/tooltip.js';
   import { theme, chartTheme, seriesColors } from '../lib/theme.svelte.js';
+  import { t, locale } from '../lib/i18n.js';
 
   const ROW = 26;
   let q = $state('');
@@ -56,7 +57,7 @@
       for (const c of kids) {
         const hasKids = c.children.size > 0;
         const open = s ? true : !!expanded[c.path];
-        out.push({ path: c.path, name: c.name || '(пусто)', depth, hasKids, open, n: c.n, msg: c.msg, fresh: !!c.msg && now - c.msg.ts < 900 });
+        out.push({ path: c.path, name: c.name || t('(пусто)'), depth, hasKids, open, n: c.n, msg: c.msg, fresh: !!c.msg && now - c.msg.ts < 900 });
         if (hasKids && open) walk(c, depth + 1);
       }
     };
@@ -129,7 +130,7 @@
     chart = new uPlot({
       width: chartBox.clientWidth, height: 150, scales: { x: { time: true } },
       cursor: { points: { size: 6 } },
-      axes: [{ ...axis, values: (u, sp) => sp.map((t) => new Date(t * 1000).toLocaleTimeString('ru-RU')) }, { ...axis, size: 48 }],
+      axes: [{ ...axis, values: (u, sp) => sp.map((t) => new Date(t * 1000).toLocaleTimeString(locale)) }, { ...axis, size: 48 }],
       series: [{}, { label: selected, stroke: col, width: 1.6, fill: col + '22' }],
       plugins: [tooltipPlugin({ fmt: (v) => String(+v.toFixed(3)) })],
     }, [xs, ys], chartBox);
@@ -172,15 +173,15 @@
   async function publish() {
     try {
       await api.post('/api/mqtt/publish', pub);
-      toast('Отправлено в ' + pub.topic, 'ok');
+      toast(t('Отправлено в ') + pub.topic, 'ok');
     } catch (e) { toast(e.message, 'error'); }
   }
 
   async function clearRetained(subtree) {
-    if (!confirm(subtree ? `Удалить все retained-сообщения в ${selected}/… ?` : `Удалить retained-сообщение ${selected}?`)) return;
+    if (!confirm(subtree ? t('Удалить все retained-сообщения в {0}/… ?', selected) : t('Удалить retained-сообщение {0}?', selected))) return;
     try {
       const r = await api.post('/api/mqtt/clear', { topic: selected, subtree });
-      toast(`Удалено retained: ${r.cleared}`, 'ok');
+      toast(t('Удалено retained: {0}', r.cleared), 'ok');
     } catch (e) { toast(e.message, 'error'); }
   }
 
@@ -189,20 +190,20 @@
     if (v) pub.payload = JSON.stringify(v, null, 2);
   }
 
-  async function doCopy(t) { if (await copy(t)) toast('Скопировано', 'ok', 1500); }
+  async function doCopy(text) { if (await copy(text)) toast(t('Скопировано'), 'ok', 1500); }
 </script>
 
 <div class="wrap">
   <div class="page-head">
     <div>
       <h1>MQTT Explorer</h1>
-      <div class="sub"><span class="dot {app.mqtt ? 'ok' : 'err'}"></span>&nbsp; {app.config?.mqtt?.host}:{app.config?.mqtt?.port} · {mqtt.topics.size} топиков · {app.rate} сообщ./с</div>
+      <div class="sub"><span class="dot {app.mqtt ? 'ok' : 'err'}"></span>&nbsp; {app.config?.mqtt?.host}:{app.config?.mqtt?.port} · {mqtt.topics.size} {t('топиков ·')} {app.rate} {t('сообщ./с')}</div>
     </div>
     <div class="grow"></div>
     <button class="btn" class:primary={paused} onclick={() => { paused = !paused; if (!paused) build(); }}>
-      <Icon name={paused ? 'pulse' : 'clock'} /> {paused ? 'Продолжить' : 'Пауза'}
+      <Icon name={paused ? 'pulse' : 'clock'} /> {paused ? t('Продолжить') : t('Пауза')}
     </button>
-    <button class="btn" onclick={() => { pubOpen = !pubOpen; }}><Icon name="send" /> Публикация</button>
+    <button class="btn" onclick={() => { pubOpen = !pubOpen; }}><Icon name="send" /> {t('Публикация')}</button>
   </div>
 
   <div class="body">
@@ -210,13 +211,13 @@
       <div class="tools">
         <div class="search grow">
           <Icon name="search" size={15} />
-          <input class="input" placeholder="Поиск по топику или значению" bind:value={q} />
+          <input class="input" placeholder={t('Поиск по топику или значению')} bind:value={q} />
         </div>
         <button class="chip" class:on={onlyRetained} onclick={() => (onlyRetained = !onlyRetained)}>retained</button>
-        <button class="btn sm icon ghost" title="Развернуть всё" onclick={() => expandAll(true)}><Icon name="expand" size={14} /></button>
-        <button class="btn sm icon ghost" title="Свернуть всё" onclick={() => expandAll(false)}><Icon name="collapse" size={14} /></button>
+        <button class="btn sm icon ghost" title={t('Развернуть всё')} onclick={() => expandAll(true)}><Icon name="expand" size={14} /></button>
+        <button class="btn sm icon ghost" title={t('Свернуть всё')} onclick={() => expandAll(false)}><Icon name="collapse" size={14} /></button>
       </div>
-      <div class="count faint">{q ? `Найдено: ${total}` : `Всего: ${total}`}</div>
+      <div class="count faint">{q ? t('Найдено: {0}', total) : t('Всего: {0}', total)}</div>
       <div class="tree" bind:clientHeight={viewH} onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}>
         <div style="height:{rows.length * ROW}px;position:relative">
           {#each visible.items as r, i (r.path)}
@@ -234,7 +235,7 @@
           {/each}
         </div>
         {#if !rows.length}
-          <div class="empty">{app.mqtt ? (q ? 'Ничего не найдено' : 'Ждём сообщения…') : 'Нет связи с брокером'}</div>
+          <div class="empty">{app.mqtt ? (q ? t('Ничего не найдено') : t('Ждём сообщения…')) : t('Нет связи с брокером')}</div>
         {/if}
       </div>
     </div>
@@ -242,19 +243,19 @@
     <div class="right">
       {#if pubOpen}
         <div class="panel box">
-          <div class="bh"><Icon name="send" /> Публикация</div>
+          <div class="bh"><Icon name="send" /> {t('Публикация')}</div>
           <div class="pubrow">
-            <input class="input mono" placeholder="топик" bind:value={pub.topic} />
+            <input class="input mono" placeholder={t('топик')} bind:value={pub.topic} />
             <select class="input" style="width:90px" bind:value={pub.qos}>
               <option value={0}>QoS 0</option><option value={1}>QoS 1</option><option value={2}>QoS 2</option>
             </select>
             <label class="check"><input type="checkbox" bind:checked={pub.retain} /> retain</label>
           </div>
-          <textarea class="input" rows="4" placeholder="сообщение" bind:value={pub.payload}></textarea>
+          <textarea class="input" rows="4" placeholder={t('сообщение')} bind:value={pub.payload}></textarea>
           <div class="pubrow">
-            <button class="btn sm" onclick={formatPayload}>Форматировать JSON</button>
+            <button class="btn sm" onclick={formatPayload}>{t('Форматировать JSON')}</button>
             <div class="grow"></div>
-            <button class="btn primary" onclick={publish} disabled={!pub.topic}><Icon name="send" /> Отправить</button>
+            <button class="btn primary" onclick={publish} disabled={!pub.topic}><Icon name="send" /> {t('Отправить')}</button>
           </div>
         </div>
       {/if}
@@ -262,35 +263,35 @@
       {#if !detail}
         <div class="panel box empty pick">
           <Icon name="tree" size={30} />
-          <div class="pt">Выберите топик слева</div>
-          <div class="faint small">Здесь появится его значение, история за сеанс и сравнение с прошлым сообщением.<br />Числовые топики рисуются графиком.</div>
+          <div class="pt">{t('Выберите топик слева')}</div>
+          <div class="faint small">{t('Здесь появится его значение, история за сеанс и сравнение с прошлым сообщением.')}<br />{t('Числовые топики рисуются графиком.')}</div>
         </div>
       {:else}
         <div class="panel box">
           <div class="topic">
             <span class="mono path">{detail.t}</span>
-            <button class="btn sm icon ghost" title="Копировать топик" onclick={() => doCopy(detail.t)}><Icon name="copy" size={14} /></button>
+            <button class="btn sm icon ghost" title={t('Копировать топик')} onclick={() => doCopy(detail.t)}><Icon name="copy" size={14} /></button>
           </div>
           {#if detail.missing}
-            <div class="faint">У этого узла нет собственного сообщения, только вложенные топики.</div>
+            <div class="faint">{t('У этого узла нет собственного сообщения, только вложенные топики.')}</div>
           {:else}
             <div class="meta">
               {#if detail.r}<span class="badge">retained</span>{/if}
               <span class="badge gray">QoS {detail.q}</span>
-              <span class="badge gray">{detail.n} сообщ.</span>
-              <span class="faint">{timeAgo(detail.ts)} · {new Date(detail.ts).toLocaleTimeString('ru-RU')}</span>
+              <span class="badge gray">{detail.n} {t('сообщ.')}</span>
+              <span class="faint">{timeAgo(detail.ts)} · {new Date(detail.ts).toLocaleTimeString(locale)}</span>
               <div class="grow"></div>
               <div class="seg">
-                <button class:on={viewMode === 'pretty'} onclick={() => (viewMode = 'pretty')}>Красиво</button>
-                <button class:on={viewMode === 'raw'} onclick={() => (viewMode = 'raw')}>Текст</button>
-                <button class:on={viewMode === 'diff'} onclick={() => (viewMode = 'diff')}>Сравнить</button>
+                <button class:on={viewMode === 'pretty'} onclick={() => (viewMode = 'pretty')}>{t('Красиво')}</button>
+                <button class:on={viewMode === 'raw'} onclick={() => (viewMode = 'raw')}>{t('Текст')}</button>
+                <button class:on={viewMode === 'diff'} onclick={() => (viewMode = 'diff')}>{t('Сравнить')}</button>
               </div>
-              <button class="btn sm icon ghost" title="Копировать значение" onclick={() => doCopy(detail.p)}><Icon name="copy" size={14} /></button>
+              <button class="btn sm icon ghost" title={t('Копировать значение')} onclick={() => doCopy(detail.p)}><Icon name="copy" size={14} /></button>
             </div>
             {#if viewMode === 'diff'}
               <div class="diff">
-                <div><div class="faint cap">Предыдущее</div><pre class="code">{detail.prev || '—'}</pre></div>
-                <div><div class="faint cap">Текущее</div><pre class="code">{detail.p}</pre></div>
+                <div><div class="faint cap">{t('Предыдущее')}</div><pre class="code">{detail.prev || '—'}</pre></div>
+                <div><div class="faint cap">{t('Текущее')}</div><pre class="code">{detail.p}</pre></div>
               </div>
             {:else if viewMode === 'pretty' && parsed(detail.p)}
               <pre class="code">{@html highlight(parsed(detail.p))}</pre>
@@ -299,14 +300,14 @@
             {/if}
           {/if}
           <div class="acts">
-            <button class="btn sm" onclick={() => { pub.topic = detail.t; pub.payload = detail.p || ''; pub.retain = !!detail.r; pubOpen = true; }}><Icon name="send" size={14} /> Отправить похожее</button>
-            {#if detail.r}<button class="btn sm danger" onclick={() => clearRetained(false)}><Icon name="trash" size={14} /> Удалить retained</button>{/if}
-            <button class="btn sm danger" onclick={() => clearRetained(true)}><Icon name="trash" size={14} /> Удалить retained во вложенных</button>
+            <button class="btn sm" onclick={() => { pub.topic = detail.t; pub.payload = detail.p || ''; pub.retain = !!detail.r; pubOpen = true; }}><Icon name="send" size={14} /> {t('Отправить похожее')}</button>
+            {#if detail.r}<button class="btn sm danger" onclick={() => clearRetained(false)}><Icon name="trash" size={14} /> {t('Удалить retained')}</button>{/if}
+            <button class="btn sm danger" onclick={() => clearRetained(true)}><Icon name="trash" size={14} /> {t('Удалить retained во вложенных')}</button>
           </div>
         </div>
         {#if detail.hist?.length > 1}
           <div class="panel box">
-            <div class="bh"><Icon name="chart" /> История за сеанс <span class="faint">({detail.hist.length} точек)</span></div>
+            <div class="bh"><Icon name="chart" /> {t('История за сеанс')} <span class="faint">({detail.hist.length} {t('точек)')}</span></div>
             <div bind:this={chartBox} class="chart"></div>
           </div>
         {/if}
