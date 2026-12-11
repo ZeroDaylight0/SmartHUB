@@ -255,7 +255,11 @@
       {/if}
 
       {#if !detail}
-        <div class="panel box empty"><Icon name="tree" size={28} /> Выберите топик слева</div>
+        <div class="panel box empty pick">
+          <Icon name="tree" size={30} />
+          <div class="pt">Выберите топик слева</div>
+          <div class="faint small">Здесь появится его значение, история за сеанс и сравнение с прошлым сообщением.<br />Числовые топики рисуются графиком.</div>
+        </div>
       {:else}
         <div class="panel box">
           <div class="topic">
@@ -324,6 +328,10 @@
   .cn { margin-left: auto; font-size: 10.5px; color: var(--accent-text); background: var(--accent-soft); padding: 1px 6px; border-radius: 999px; }
   .right { display: flex; flex-direction: column; gap: 14px; overflow: auto; min-height: 0; }
   .box { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .pick { flex: 1; justify-content: center; align-items: center; min-height: 240px; border-style: dashed; background: transparent; }
+  .pick :global(svg) { color: var(--accent-text); opacity: .8; }
+  .pick .pt { color: var(--text); font-weight: 600; font-size: 14px; }
+  .small { font-size: 12px; line-height: 1.6; }
   .bh { display: flex; align-items: center; gap: 8px; font-weight: 650; }
   .topic { display: flex; align-items: center; gap: 6px; }
   .path { font-size: 14px; font-weight: 600; word-break: break-all; }

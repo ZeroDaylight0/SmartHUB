@@ -12,6 +12,15 @@
   let q = $state('');
   let collapsed = $state(JSON.parse(localStorage.getItem('sh.collapsed') || '{}'));
   let chart = $state(null);
+  let searchEl = $state();
+
+  // favourite cards (by item) are gathered in a block at the top of the page
+  let fav = $state(JSON.parse(localStorage.getItem('sh.fav') || '[]'));
+  const favSet = $derived(new Set(fav));
+  function togglePin(card) {
+    fav = favSet.has(card.item) ? fav.filter((x) => x !== card.item) : [...fav, card.item];
+    localStorage.setItem('sh.fav', JSON.stringify(fav));
+  }
 
   const colors = ['#a98bff', '#4cc3e8', '#f0c38a', '#4cc38a', '#ff8a97', '#e5a13a'];
 
@@ -31,8 +40,19 @@
   const blocks = $derived.by(() => {
     if (!data) return [];
     const s = q.trim().toLowerCase();
-    return data.blocks
-      .map((b, i) => ({ ...b, key: (b.title || 'block') + '#' + i }))
+    const all = data.blocks.map((b, i) => ({ ...b, key: (b.title || 'block') + '#' + i }));
+    if (fav.length) {
+      const seen = new Set();
+      const cards = [];
+      for (const item of fav) {
+        for (const b of data.blocks) {
+          const c = b.cards.find((c) => c.item === item);
+          if (c && !seen.has(item)) { seen.add(item); cards.push({ ...c, title: c.title && b.title ? `${c.title} · ${b.title.split(' ')[0]}` : c.title }); }
+        }
+      }
+      if (cards.length) all.unshift({ title: 'Избранное', cards, key: '★fav', fav: true });
+    }
+    return all
       .map((b) => (!s || (b.title || '').toLowerCase().includes(s) ? b
         : { ...b, cards: b.cards.filter((c) => (c.title + ' ' + c.item).toLowerCase().includes(s)) }))
       .filter((b) => b.cards.length);
@@ -73,6 +93,11 @@
   });
 
   // openHAB column width (percent) -> columns out of 4
+  const plural = (n, one, few, many) => {
+    const a = n % 10, b = n % 100;
+    return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+  };
+
   const span = (w) => {
     const p = parseFloat(w);
     if (!p) return 2;
@@ -93,7 +118,25 @@
     chart = { title: card.title || card.item, list, unit: card.footer };
   }
 
-  onMount(load);
+  // openHAB came back after a break: fetch the page again, the values may be stale
+  let wasOnline = app.openhab;
+  $effect(() => {
+    const on = app.openhab;
+    if (on && !wasOnline && data) load();
+    wasOnline = on;
+  });
+
+  onMount(() => {
+    load();
+    // "/" jumps to the search field, Esc clears it
+    const key = (e) => {
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) {
+        e.preventDefault(); searchEl?.focus();
+      } else if (e.key === 'Escape' && document.activeElement === searchEl) { q = ''; searchEl.blur(); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
 </script>
 
 <div class="wrap">
@@ -101,13 +144,17 @@
     <div>
       <h1>{data?.title || 'Дашборд'}</h1>
       <div class="sub">
-        {#if data}{data.blocks.length} блоков · страница <span class="mono">{data.page}</span>{:else}openHAB{/if}
+        {#if data}{data.blocks.length} {plural(data.blocks.length, 'блок', 'блока', 'блоков')} · страница <span class="mono">{data.page}</span>
+          {#if !app.openhab}<span class="badge err">openHAB не отвечает: значения могут быть устаревшими</span>{/if}
+        {:else}openHAB{/if}
       </div>
     </div>
     <div class="grow"></div>
     <div class="search dsearch">
       <Icon name="search" size={15} />
-      <input class="input" placeholder="Поиск устройства или значения" bind:value={q} />
+      <input class="input" placeholder="Поиск устройства или значения" bind:value={q} bind:this={searchEl} />
+      {#if q}<button class="clear" title="Очистить (Esc)" onclick={() => { q = ''; searchEl?.focus(); }}><Icon name="close" size={13} /></button>
+      {:else}<kbd class="kbd">/</kbd>{/if}
     </div>
     <button class="btn icon" title="Свернуть все" onclick={() => setAll(true)}><Icon name="collapse" /></button>
     <button class="btn icon" title="Развернуть все" onclick={() => setAll(false)}><Icon name="expand" /></button>
@@ -133,9 +180,10 @@
         {#each columns as col, ci (ci)}
           <div class="col">
             {#each col.blocks as { b, bi } (b.key)}
-              <section class="block panel" use:measure={b.key}>
+              <section class="block panel" class:favb={b.fav} use:measure={b.key}>
                 <button class="bh" onclick={() => toggle(b.key)}>
                   <Icon name={collapsed[b.key] ? 'chevronRight' : 'chevronDown'} size={14} />
+                  {#if b.fav}<Icon name="pin" size={13} class="favicon" />{/if}
                   <span class="bt">{b.title || 'Без названия'}</span>
                   <span class="badge gray">{b.cards.length}</span>
                 </button>
@@ -143,7 +191,7 @@
                   <div class="cards">
                     {#each b.cards as c, k (c.item + k)}
                       <div style="grid-column: span {span(c.width)}">
-                        <Card card={c} color={colors[(bi + k) % colors.length]} onopen={open} />
+                        <Card card={c} color={colors[(bi + k) % colors.length]} onopen={open} pinned={favSet.has(c.item)} onpin={togglePin} />
                       </div>
                     {/each}
                   </div>
@@ -173,6 +221,16 @@
   .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .cards > div { min-width: 0; }
   .dsearch { width: 280px; }
+  .dsearch .input { padding-right: 34px; }
+  .kbd, .clear { position: absolute; right: 8px; }
+  .kbd { font: 11px var(--font-mono); color: var(--text-faint); border: 1px solid var(--line-strong); border-radius: 5px; padding: 0 6px; line-height: 18px; pointer-events: none; }
+  .clear { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); }
+  @media (pointer: coarse) { .kbd { display: none; } }
+  .clear:hover { background: var(--surface-hover); color: var(--text); }
+  .clear :global(svg) { position: static; }
+  .favb { border-color: var(--accent-soft-line); background: linear-gradient(180deg, rgb(123 76 245 / 0.07), transparent 120px), color-mix(in srgb, var(--surface) 88%, transparent); }
+  .bh :global(.favicon) { color: var(--accent-text); }
+  .sub .badge { margin-left: 6px; }
   @media (max-width: 760px) {
     .scroll { padding: 4px 10px 16px; }
     .dsearch { order: 10; width: 100%; }

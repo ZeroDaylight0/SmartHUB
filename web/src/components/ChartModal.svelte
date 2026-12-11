@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import uPlot from 'uplot';
   import { chartHistory } from '../lib/history.js';
-  import { items } from '../lib/store.svelte.js';
+  import { items, toast } from '../lib/store.svelte.js';
   import { fmtValue } from '../lib/api.js';
   import Icon from './Icon.svelte';
   import { tooltipPlugin } from '../lib/tooltip.js';
@@ -20,6 +20,32 @@
   let err = $state('');
   let stats = $state([]);
   let hidden = $state({});
+  let lastData = $state(null); // what the chart shows now, for the CSV export
+
+  // the shown period as a table: time, then one column per series
+  function exportCSV() {
+    if (!lastData || !lastData[0].length) return;
+    const head = ['time', ...list].join(';');
+    const rows = lastData[0].map((t, i) => {
+      const d = new Date(t * 1000);
+      const ts = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      return [ts, ...lastData.slice(1).map((s) => (s[i] == null ? '' : String(s[i]).replace('.', ',')))].join(';');
+    });
+    const text = '\ufeff' + [head, ...rows].join('\r\n'); // BOM + ";" + "," decimals: opens right in Excel
+    const name = `${(title || 'chart').replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${range}.csv`;
+    if (window.SmartHubApp?.saveFile) {
+      const where = window.SmartHubApp.saveFile(name, text);
+      if (where) toast('Сохранено: ' + where, 'ok', 5000);
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
 
   let reqId = 0;
   async function load() {
@@ -49,6 +75,7 @@
           error: res[n]?.error,
         };
       });
+      lastData = data;
       draw(data);
       if (!xs.length) err = stats.find((s) => s.error)?.error || 'Нет данных за этот период. Проверьте persistence для этих items.';
     } catch (e) {
@@ -122,6 +149,7 @@
           <button class="chip" class:on={range === r} onclick={() => { range = r; load(); }}>{names[r]}</button>
         {/each}
       </div>
+      <button class="btn ghost icon" onclick={exportCSV} title="Скачать CSV за этот период" disabled={!lastData?.[0]?.length}><Icon name="download" /></button>
       <button class="btn ghost icon" onclick={load} title="Обновить"><Icon name="reload" class={loading ? 'spin' : ''} /></button>
       <button class="btn ghost icon" onclick={onclose} title="Закрыть"><Icon name="close" /></button>
     </div>

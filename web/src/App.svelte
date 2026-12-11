@@ -83,6 +83,13 @@
       if (h) go(h);
       ready = true;
       window.addEventListener('hashchange', () => go(decodeURIComponent(location.hash.slice(1))));
+      // Alt + 1…4 switch the main screens, Alt + 0 opens the settings
+      window.addEventListener('keydown', (e) => {
+        if (!e.altKey || e.ctrlKey || e.metaKey) return;
+        const n = parseInt(e.key, 10);
+        if (n >= 1 && n <= main.length) { e.preventDefault(); go(main[n - 1].id); }
+        else if (n === 0) { e.preventDefault(); go('settings'); }
+      });
     } catch (e) {
       error = e.message;
     }
@@ -100,8 +107,8 @@
     </div>
 
     <nav>
-      {#each main as m}
-        <button class="item" class:active={app.view === m.id} onclick={() => go(m.id)} title={m.label}>
+      {#each main as m, i}
+        <button class="item" class:active={app.view === m.id} onclick={() => go(m.id)} title="{m.label} (Alt+{i + 1})">
           <Icon name={m.icon} size={18} />
           {#if !collapsed}<span>{m.label}</span>{/if}
         </button>
@@ -134,7 +141,7 @@
           {#if collapsed}<span class="mono">{view.zoom}</span>{:else}<span>Масштаб</span><span class="mono">{view.zoom}%</span>{/if}
         </div>
       {/if}
-      <button class="item" class:active={app.view === 'settings'} onclick={() => go('settings')} title="Настройки">
+      <button class="item" class:active={app.view === 'settings'} onclick={() => go('settings')} title="Настройки (Alt+0)">
         <Icon name="settings" size={18} />
         {#if !collapsed}<span>Настройки</span>{/if}
       </button>
@@ -142,8 +149,18 @@
   </aside>
 
   <main>
+    {#if ready && !app.backend && !DEMO}
+      <div class="offline" role="status">
+        <Icon name="offline" size={15} />
+        <span>Нет связи с программой SmartHub. Переподключаюсь…</span>
+      </div>
+    {/if}
     {#if error}
-      <div class="empty"><Icon name="warning" size={28} /> Не удалось запустить: {error}</div>
+      <div class="empty">
+        <Icon name="warning" size={28} />
+        <div>Не удалось запустить: {error}</div>
+        <button class="btn" onclick={() => location.reload()}><Icon name="reload" /> Повторить</button>
+      </div>
     {:else if ready}
       {#if app.view === 'dashboard'}<Dashboard />
       {:else if app.view === 'explorer'}<Explorer />
@@ -232,6 +249,13 @@
     .nav { padding: 10px 6px; }
   }
   main { position: relative; min-width: 0; overflow: hidden; }
+  .offline {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60;
+    display: flex; align-items: center; gap: 9px; padding: 8px 14px; border-radius: 999px;
+    background: color-mix(in srgb, var(--danger-soft) 92%, transparent); color: var(--danger-text);
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); box-shadow: var(--shadow-pop);
+    font-size: 12.5px; backdrop-filter: blur(8px); animation: fade-in var(--dur-med) var(--ease-out);
+  }
   .svc { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; visibility: hidden; }
   .svc.show { visibility: visible; z-index: 2; }
 </style>
