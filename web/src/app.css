@@ -41,7 +41,54 @@
 
   --c1: #a98bff; --c2: #4cc3e8; --c3: #f0c38a; --c4: #4cc38a;
   --c5: #ff8a97; --c6: #e5a13a; --c7: #8fd3ff; --c8: #d68cff;
+
+  --backdrop: rgb(5 4 8 / 0.7);
+  --glow-1: rgb(123 76 245 / 0.16);
+  --glow-2: rgb(76 195 232 / 0.07);
+  --code-key: #c3a6ff; --code-str: #f0c38a; --code-num: #8fd3ff; --code-bool: #ff8a97;
+  --kind-tasmota-bg: #10283a; --kind-tasmota: #4cc3e8;
+  --kind-esphome-bg: #0f2219; --kind-esphome: #4cc38a;
+  --kind-arduino-bg: #2a1f0e; --kind-arduino: #e5a13a;
 }
+
+/* light theme: same structure, paper-white surfaces, deeper accents for contrast */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f3f9;
+  --bg-sunken: #eeebf4;
+  --surface: #ffffff;
+  --surface-2: #faf9fd;
+  --surface-hover: #f0edf7;
+  --selected: #ece5fd;
+  --line: #e7e3ef;
+  --line-strong: #d8d2e4;
+  --line-focus: #b5a7d6;
+  --text: #1a1525;
+  --text-2: #352e44;
+  --text-muted: #5c556c;
+  --text-faint: #767089;
+  --accent: #7b4cf5;
+  --accent-hover: #6a3ae6;
+  --accent-text: #5f33d6;
+  --accent-soft: #eee7ff;
+  --accent-soft-line: #d5c7fb;
+  --danger: #e0364a;
+  --danger-text: #c0283a;
+  --danger-soft: #fdecee;
+  --success: #1c9560;
+  --success-soft: #e2f4eb;
+  --warning: #a8650c;
+  --warning-soft: #fbf0dc;
+  --shadow-pop: 0 18px 40px -18px rgb(40 20 80 / 0.28);
+  --backdrop: rgb(30 22 48 / 0.35);
+  --glow-1: rgb(123 76 245 / 0.10);
+  --glow-2: rgb(76 195 232 / 0.08);
+  --code-key: #6236d8; --code-str: #a35a00; --code-num: #0b78a0; --code-bool: #c0283a;
+  --kind-tasmota-bg: #e1f3fa; --kind-tasmota: #0b78a0;
+  --kind-esphome-bg: #e2f4eb; --kind-esphome: #1c9560;
+  --kind-arduino-bg: #fbf0dc; --kind-arduino: #a8650c;
+}
+:root[data-theme="light"] .dot.ok { box-shadow: none; }
 
 *, *::before, *::after { box-sizing: border-box; }
 

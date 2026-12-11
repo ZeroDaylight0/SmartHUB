@@ -11,6 +11,9 @@
   import Login from './components/Login.svelte';
   import { api } from './lib/api.js';
   import { view } from './lib/view.svelte.js';
+  import { theme, nextTheme } from './lib/theme.svelte.js';
+  import { t, lang, setLang } from './lib/i18n.js';
+  const themeName = { dark: t('Тёмная'), light: t('Светлая'), auto: t('Как в системе') };
 
   let navMin = $state(localStorage.getItem('sh.nav') === 'min');
   // on a phone the side panel stays narrow, the screen is for the content
@@ -34,10 +37,10 @@
   let error = $state('');
 
   const main = [
-    { id: 'dashboard', label: 'Дашборд', icon: 'dashboard' },
+    { id: 'dashboard', label: t('Дашборд'), icon: 'dashboard' },
     { id: 'explorer', label: 'MQTT Explorer', icon: 'tree' },
-    { id: 'discovery', label: 'Автообнаружение', icon: 'radar' },
-    { id: 'wizard', label: 'Автодобавление', icon: 'plusBox' },
+    { id: 'discovery', label: t('Автообнаружение'), icon: 'radar' },
+    { id: 'wizard', label: t('Автодобавление'), icon: 'plusBox' },
   ];
 
   const services = $derived((app.config?.services || []).filter((s) => s.url));
@@ -67,7 +70,7 @@
   function svcUrl(s) {
     if (DEMO) return 'data:text/html;charset=utf-8,' + encodeURIComponent(
       `<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0f0c16;color:#b9b2c8;font:15px system-ui;text-align:center">` +
-      `<div><div style="font-size:20px;color:#efeaf8;margin-bottom:8px">${s.name}</div>В программе здесь открывается настоящий интерфейс ${s.name}<br>(${s.url}) внутри окна SmartHub.</div></body>`);
+      `<div><div style="font-size:20px;color:#efeaf8;margin-bottom:8px">${s.name}</div>${t('В программе здесь открывается настоящий интерфейс {0}<br>({1}) внутри окна SmartHub.', s.name, s.url)}</div></body>`);
     const port = app.proxies?.[s.id];
     return port ? `http://${location.hostname}:${port}/` : s.url;
   }
@@ -123,8 +126,8 @@
   <aside class="nav">
     <div class="brand">
       <div class="logo"><Icon name="zap" size={16} stroke={2.2} /></div>
-      {#if !collapsed}<span>SmartHub</span>{#if DEMO}<span class="demo" title="Демо с примерными данными: ничего не сохраняется и никуда не отправляется">demo</span>{/if}{/if}
-      {#if !view.mobile}<button class="btn ghost sm icon collapse" title="Свернуть панель" onclick={toggleNav}>
+      {#if !collapsed}<span>SmartHub</span>{#if DEMO}<span class="demo" title={t('Демо с примерными данными: ничего не сохраняется и никуда не отправляется')}>demo</span>{/if}{/if}
+      {#if !view.mobile}<button class="btn ghost sm icon collapse" title={t('Свернуть панель')} onclick={toggleNav}>
         <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} size={14} />
       </button>{/if}
     </div>
@@ -138,7 +141,7 @@
       {/each}
 
       {#if services.length}
-        <div class="sect">{collapsed ? '' : 'Сервисы'}</div>
+        <div class="sect">{collapsed ? '' : t('Сервисы')}</div>
         {#each services as s}
           <button class="item" class:active={app.view === 'svc:' + s.id} onclick={() => go('svc:' + s.id)} title={s.name}>
             <Icon name={s.icon || 'globe'} size={18} />
@@ -150,23 +153,31 @@
     </nav>
 
     <div class="bottom">
-      <div class="status" title="Состояние подключений">
+      <div class="status" title={t('Состояние подключений')}>
         <span class="dot {app.mqtt ? 'ok' : 'err'}"></span>
-        {#if !collapsed}<span>MQTT</span><span class="faint mono">{app.rate}/с</span>{/if}
+        {#if !collapsed}<span>MQTT</span><span class="faint mono">{app.rate}{t('/с')}</span>{/if}
       </div>
       <div class="status">
         <span class="dot {app.openhab ? 'ok' : 'err'}"></span>
         {#if !collapsed}<span>openHAB</span>{/if}
       </div>
       {#if !view.touch}
-        <div class="status zoom" class:changed={view.zoom !== 100} title="Масштаб страницы. Ctrl + колёсико или Ctrl +/− меняют его, Ctrl + 0 возвращает 100%">
+        <div class="status zoom" class:changed={view.zoom !== 100} title={t('Масштаб страницы. Ctrl + колёсико или Ctrl +/− меняют его, Ctrl + 0 возвращает 100%')}>
           <Icon name="search" size={12} />
-          {#if collapsed}<span class="mono">{view.zoom}</span>{:else}<span>Масштаб</span><span class="mono">{view.zoom}%</span>{/if}
+          {#if collapsed}<span class="mono">{view.zoom}</span>{:else}<span>{t('Масштаб')}</span><span class="mono">{view.zoom}%</span>{/if}
         </div>
       {/if}
-      <button class="item" class:active={app.view === 'settings'} onclick={() => go('settings')} title="Настройки (Alt+0)">
+      <button class="item" onclick={nextTheme} title={t('Тема: {0}. Нажмите, чтобы сменить', themeName[theme.mode])}>
+        <Icon name={theme.mode === 'auto' ? 'contrast' : theme.dark ? 'moon' : 'sun'} size={18} />
+        {#if !collapsed}<span>{t('Тема:')} {themeName[theme.mode].toLowerCase()}</span>{/if}
+      </button>
+      <button class="item" onclick={() => setLang(lang === 'ru' ? 'en' : 'ru')} title={lang === 'ru' ? 'Switch to English' : 'Переключить на русский'}>
+        <Icon name="globe" size={18} />
+        {#if !collapsed}<span>{lang === 'ru' ? 'English' : 'Русский'}</span>{/if}
+      </button>
+      <button class="item" class:active={app.view === 'settings'} onclick={() => go('settings')} title={t('Настройки (Alt+0)')}>
         <Icon name="settings" size={18} />
-        {#if !collapsed}<span>Настройки</span>{/if}
+        {#if !collapsed}<span>{t('Настройки')}</span>{/if}
       </button>
     </div>
   </aside>
@@ -175,14 +186,14 @@
     {#if ready && !app.backend && !DEMO}
       <div class="offline" role="status">
         <Icon name="offline" size={15} />
-        <span>Нет связи с программой SmartHub. Переподключаюсь…</span>
+        <span>{t('Нет связи с программой SmartHub. Переподключаюсь…')}</span>
       </div>
     {/if}
     {#if error}
       <div class="empty">
         <Icon name="warning" size={28} />
-        <div>Не удалось запустить: {error}</div>
-        <button class="btn" onclick={() => location.reload()}><Icon name="reload" /> Повторить</button>
+        <div>{t('Не удалось запустить:')} {error}</div>
+        <button class="btn" onclick={() => location.reload()}><Icon name="reload" /> {t('Повторить')}</button>
       </div>
     {:else if ready}
       {#if app.view === 'dashboard'}<Dashboard />
@@ -214,8 +225,8 @@
     grid-template-columns: 220px 1fr;
     height: 100%;
     background:
-      radial-gradient(1200px 600px at 100% -10%, rgb(123 76 245 / 0.16), transparent 60%),
-      radial-gradient(900px 500px at -10% 110%, rgb(76 195 232 / 0.07), transparent 60%),
+      radial-gradient(1200px 600px at 100% -10%, var(--glow-1), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, var(--glow-2), transparent 60%),
       var(--bg);
     transition: grid-template-columns var(--dur-med) var(--ease-out);
   }

@@ -1,6 +1,7 @@
 <script>
   import { api } from '../lib/api.js';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n.js';
 
   let { hasPassword = true, onok } = $props();
   let pw = $state('');
@@ -27,15 +28,15 @@
     <div class="logo"><Icon name="zap" size={22} stroke={2.2} /></div>
     <h1>SmartHub</h1>
     {#if hasPassword}
-      <p class="sub">Это устройство не тот компьютер, на котором запущен SmartHub. Введите пароль из настроек.</p>
+      <p class="sub">{t('Это устройство не тот компьютер, на котором запущен SmartHub. Введите пароль из настроек.')}</p>
       <!-- svelte-ignore a11y_autofocus -->
-      <input class="input" type="password" placeholder="Пароль" autocomplete="current-password" bind:value={pw} autofocus />
+      <input class="input" type="password" placeholder={t('Пароль')} autocomplete="current-password" bind:value={pw} autofocus />
       {#if err}<div class="err"><Icon name="warning" size={14} /> {err}</div>{/if}
-      <button class="btn primary" disabled={busy || !pw}>{#if busy}<Icon name="sync" class="spin" />{/if} Войти</button>
+      <button class="btn primary" disabled={busy || !pw}>{#if busy}<Icon name="sync" class="spin" />{/if} {t('Войти')}</button>
     {:else}
-      <p class="sub">Вход с других устройств закрыт, потому что пароль не задан.</p>
-      <p class="sub">На компьютере с SmartHub откройте <b>Настройки → Доступ с телефона</b> и задайте пароль.</p>
-      <button type="button" class="btn" onclick={() => location.reload()}><Icon name="reload" /> Проверить ещё раз</button>
+      <p class="sub">{t('Вход с других устройств закрыт, потому что пароль не задан.')}</p>
+      <p class="sub">{t('На компьютере с SmartHub откройте')} <b>{t('Настройки → Доступ с телефона')}</b> {t('и задайте пароль.')}</p>
+      <button type="button" class="btn" onclick={() => location.reload()}><Icon name="reload" /> {t('Проверить ещё раз')}</button>
     {/if}
   </form>
 </div>

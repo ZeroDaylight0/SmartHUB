@@ -5,6 +5,8 @@
   import Icon from './Icon.svelte';
   import Card from './Card.svelte';
   import ChartModal from './ChartModal.svelte';
+  import { seriesColors } from '../lib/theme.svelte.js';
+  import { t } from '../lib/i18n.js';
 
   let data = $state(null);
   let error = $state('');
@@ -22,7 +24,7 @@
     localStorage.setItem('sh.fav', JSON.stringify(fav));
   }
 
-  const colors = ['#a98bff', '#4cc3e8', '#f0c38a', '#4cc38a', '#ff8a97', '#e5a13a'];
+  const colors = $derived(seriesColors().slice(0, 6));
 
   async function load() {
     loading = true; error = '';
@@ -50,7 +52,7 @@
           if (c && !seen.has(item)) { seen.add(item); cards.push({ ...c, title: c.title && b.title ? `${c.title} · ${b.title.split(' ')[0]}` : c.title }); }
         }
       }
-      if (cards.length) all.unshift({ title: 'Избранное', cards, key: '★fav', fav: true });
+      if (cards.length) all.unshift({ title: t('Избранное'), cards, key: '★fav', fav: true });
     }
     return all
       .map((b) => (!s || (b.title || '').toLowerCase().includes(s) ? b
@@ -142,39 +144,39 @@
 <div class="wrap">
   <div class="page-head">
     <div>
-      <h1>{data?.title || 'Дашборд'}</h1>
+      <h1>{data?.title || t('Дашборд')}</h1>
       <div class="sub">
-        {#if data}{data.blocks.length} {plural(data.blocks.length, 'блок', 'блока', 'блоков')} · страница <span class="mono">{data.page}</span>
-          {#if !app.openhab}<span class="badge err">openHAB не отвечает: значения могут быть устаревшими</span>{/if}
+        {#if data}{data.blocks.length} {plural(data.blocks.length, t('блок'), t('блока'), t('блоков'))} {t('· страница')} <span class="mono">{data.page}</span>
+          {#if !app.openhab}<span class="badge err">{t('openHAB не отвечает: значения могут быть устаревшими')}</span>{/if}
         {:else}openHAB{/if}
       </div>
     </div>
     <div class="grow"></div>
     <div class="search dsearch">
       <Icon name="search" size={15} />
-      <input class="input" placeholder="Поиск устройства или значения" bind:value={q} bind:this={searchEl} />
-      {#if q}<button class="clear" title="Очистить (Esc)" onclick={() => { q = ''; searchEl?.focus(); }}><Icon name="close" size={13} /></button>
+      <input class="input" placeholder={t('Поиск устройства или значения')} bind:value={q} bind:this={searchEl} />
+      {#if q}<button class="clear" title={t('Очистить (Esc)')} onclick={() => { q = ''; searchEl?.focus(); }}><Icon name="close" size={13} /></button>
       {:else}<kbd class="kbd">/</kbd>{/if}
     </div>
-    <button class="btn icon" title="Свернуть все" onclick={() => setAll(true)}><Icon name="collapse" /></button>
-    <button class="btn icon" title="Развернуть все" onclick={() => setAll(false)}><Icon name="expand" /></button>
-    <button class="btn" onclick={load} disabled={loading}><Icon name="reload" class={loading ? 'spin' : ''} /> Обновить</button>
-    <button class="btn primary" onclick={() => (app.view = 'wizard')}><Icon name="plus" /> Устройство</button>
+    <button class="btn icon" title={t('Свернуть все')} onclick={() => setAll(true)}><Icon name="collapse" /></button>
+    <button class="btn icon" title={t('Развернуть все')} onclick={() => setAll(false)}><Icon name="expand" /></button>
+    <button class="btn" onclick={load} disabled={loading}><Icon name="reload" class={loading ? 'spin' : ''} /> {t('Обновить')}</button>
+    <button class="btn primary" onclick={() => (app.view = 'wizard')}><Icon name="plus" /> {t('Устройство')}</button>
   </div>
 
   <div class="scroll">
     {#if error}
       <div class="empty">
         <Icon name="warning" size={28} />
-        <div>Не удалось загрузить страницу openHAB<br /><span class="faint mono">{error}</span></div>
-        <button class="btn" onclick={() => (app.view = 'settings')}>Проверить настройки</button>
+        <div>{t('Не удалось загрузить страницу openHAB')}<br /><span class="faint mono">{error}</span></div>
+        <button class="btn" onclick={() => (app.view = 'settings')}>{t('Проверить настройки')}</button>
       </div>
     {:else if !data}
       <div class="grid">
         {#each Array(6) as _}<div class="block panel skel"></div>{/each}
       </div>
     {:else if !blocks.length}
-      <div class="empty">Ничего не найдено</div>
+      <div class="empty">{t('Ничего не найдено')}</div>
     {:else}
       <div class="grid" bind:clientWidth={gridW}>
         {#each columns as col, ci (ci)}
@@ -184,7 +186,7 @@
                 <button class="bh" onclick={() => toggle(b.key)}>
                   <Icon name={collapsed[b.key] ? 'chevronRight' : 'chevronDown'} size={14} />
                   {#if b.fav}<Icon name="pin" size={13} class="favicon" />{/if}
-                  <span class="bt">{b.title || 'Без названия'}</span>
+                  <span class="bt">{b.title || t('Без названия')}</span>
                   <span class="badge gray">{b.cards.length}</span>
                 </button>
                 {#if !collapsed[b.key]}
@@ -228,7 +230,7 @@
   @media (pointer: coarse) { .kbd { display: none; } }
   .clear:hover { background: var(--surface-hover); color: var(--text); }
   .clear :global(svg) { position: static; }
-  .favb { border-color: var(--accent-soft-line); background: linear-gradient(180deg, rgb(123 76 245 / 0.07), transparent 120px), color-mix(in srgb, var(--surface) 88%, transparent); }
+  .favb { border-color: var(--accent-soft-line); background: linear-gradient(180deg, var(--accent-soft), transparent 120px), color-mix(in srgb, var(--surface) 88%, transparent); }
   .bh :global(.favicon) { color: var(--accent-text); }
   .sub .badge { margin-left: 6px; }
   @media (max-width: 760px) {

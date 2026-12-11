@@ -7,11 +7,23 @@
   import Icon from './Icon.svelte';
   import { tooltipPlugin } from '../lib/tooltip.js';
   import { view } from '../lib/view.svelte.js';
+  import { theme, chartTheme, seriesColors } from '../lib/theme.svelte.js';
+  import { t } from '../lib/i18n.js';
+
+  // redraw in the new colours when the theme changes
+  let themeSeen = theme.dark;
+  $effect(() => {
+    const d = theme.dark;
+    if (d === themeSeen) return;
+    themeSeen = d;
+    stats = stats.map((s, i) => ({ ...s, color: colors[i % colors.length] }));
+    if (lastData) draw(lastData);
+  });
 
   let { title, list, unit = '', onclose } = $props();
-  const colors = ['#a98bff', '#4cc3e8', '#f0c38a', '#4cc38a', '#ff8a97', '#e5a13a', '#8fd3ff', '#d68cff'];
+  const colors = $derived(seriesColors());
   const rangesList = ['1h', '6h', '12h', '24h', '3d', '7d', '30d', '365d'];
-  const names = { '1h': '1 ч', '6h': '6 ч', '12h': '12 ч', '24h': 'Сутки', '3d': '3 дня', '7d': 'Неделя', '30d': 'Месяц', '365d': 'Год' };
+  const names = { '1h': t('1 ч'), '6h': t('6 ч'), '12h': t('12 ч'), '24h': t('Сутки'), '3d': t('3 дня'), '7d': t('Неделя'), '30d': t('Месяц'), '365d': t('Год') };
 
   let range = $state(localStorage.getItem('sh.range') || '24h');
   let box = $state();
@@ -35,7 +47,7 @@
     const name = `${(title || 'chart').replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${range}.csv`;
     if (window.SmartHubApp?.saveFile) {
       const where = window.SmartHubApp.saveFile(name, text);
-      if (where) toast('Сохранено: ' + where, 'ok', 5000);
+      if (where) toast(t('Сохранено: ') + where, 'ok', 5000);
       return;
     }
     const a = document.createElement('a');
@@ -77,7 +89,7 @@
       });
       lastData = data;
       draw(data);
-      if (!xs.length) err = stats.find((s) => s.error)?.error || 'Нет данных за этот период. Проверьте persistence для этих items.';
+      if (!xs.length) err = stats.find((s) => s.error)?.error || t('Нет данных за этот период. Проверьте persistence для этих items.');
     } catch (e) {
       if (my !== reqId) return;
       err = e.message;
@@ -88,7 +100,8 @@
   function draw(data) {
     plot?.destroy();
     const w = box.clientWidth, h = box.clientHeight;
-    const axis = { stroke: '#8a8299', grid: { stroke: '#1f1b29', width: 1 }, ticks: { stroke: '#1f1b29' }, font: '11px Onest Variable, system-ui' };
+    const ct = chartTheme();
+    const axis = { stroke: ct.axis, grid: { stroke: ct.grid, width: 1 }, ticks: { stroke: ct.grid }, font: '11px Onest Variable, system-ui' };
     plot = new uPlot({
       width: w, height: h,
       cursor: { drag: { x: true, y: false }, points: { size: 7 } },
@@ -149,9 +162,9 @@
           <button class="chip" class:on={range === r} onclick={() => { range = r; load(); }}>{names[r]}</button>
         {/each}
       </div>
-      <button class="btn ghost icon" onclick={exportCSV} title="Скачать CSV за этот период" disabled={!lastData?.[0]?.length}><Icon name="download" /></button>
-      <button class="btn ghost icon" onclick={load} title="Обновить"><Icon name="reload" class={loading ? 'spin' : ''} /></button>
-      <button class="btn ghost icon" onclick={onclose} title="Закрыть"><Icon name="close" /></button>
+      <button class="btn ghost icon" onclick={exportCSV} title={t('Скачать CSV за этот период')} disabled={!lastData?.[0]?.length}><Icon name="download" /></button>
+      <button class="btn ghost icon" onclick={load} title={t('Обновить')}><Icon name="reload" class={loading ? 'spin' : ''} /></button>
+      <button class="btn ghost icon" onclick={onclose} title={t('Закрыть')}><Icon name="close" /></button>
     </div>
     <div class="legend">
       {#each stats as s, i}
@@ -159,19 +172,19 @@
           <span class="sw" style="background:{s.color}"></span>
           <span class="nm">{s.name}</span>
           <span class="mono now">{fmtValue(items[s.name]?.s, items[s.name]?.p)} {unit}</span>
-          <span class="mono faint">мин {fmt(s.min)} · ср {fmt(s.avg)} · макс {fmt(s.max)}</span>
+          <span class="mono faint">{t('мин')} {fmt(s.min)} {t('· ср')} {fmt(s.avg)} {t('· макс')} {fmt(s.max)}</span>
         </button>
       {/each}
     </div>
     <div class="plot" bind:this={box}>
       {#if err}<div class="err">{err}</div>{/if}
     </div>
-    <div class="hint faint">{view.touch ? 'Ведите пальцем по графику, чтобы увидеть значения.' : 'Выделите участок мышью, чтобы приблизить. Двойной щелчок сбрасывает масштаб.'}</div>
+    <div class="hint faint">{view.touch ? t('Ведите пальцем по графику, чтобы увидеть значения.') : t('Выделите участок мышью, чтобы приблизить. Двойной щелчок сбрасывает масштаб.')}</div>
   </div>
 </div>
 
 <style>
-  .back { position: fixed; inset: 0; z-index: 50; background: rgb(5 4 8 / 0.7); backdrop-filter: blur(4px); display: grid; place-items: center; animation: fade-in var(--dur-med) var(--ease-out); }
+  .back { position: fixed; inset: 0; z-index: 50; background: var(--backdrop); backdrop-filter: blur(4px); display: grid; place-items: center; animation: fade-in var(--dur-med) var(--ease-out); }
   .modal { width: min(1200px, 94vw); height: min(720px, 88vh); display: flex; flex-direction: column; background: var(--surface); box-shadow: var(--shadow-pop); }
   .head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; flex-wrap: wrap; }
   .t { font-size: 16px; font-weight: 700; }

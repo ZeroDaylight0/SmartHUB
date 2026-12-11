@@ -5,6 +5,7 @@
   import { sparkHistory } from '../lib/history.js';
   import Icon from './Icon.svelte';
   import Spark from './Spark.svelte';
+  import { t } from '../lib/i18n.js';
 
   let { card, color, onopen, pinned = false, onpin } = $props();
   let el;
@@ -58,11 +59,11 @@
 </script>
 
 <div bind:this={el} class="card" class:missing class:flash>
-  <button class="hit" onclick={() => onopen(card)} title="{card.item} · открыть график" aria-label="{card.title || card.item}: график"></button>
+  <button class="hit" onclick={() => onopen(card)} title={t('{0} · открыть график', card.item)} aria-label={t('{0}: график', card.title || card.item)}></button>
   <div class="top">
     <span class="title">{card.title || it?.l || card.item}</span>
     {#if onpin}
-      <button class="pin" class:on={pinned} onclick={() => onpin(card)} title={pinned ? 'Убрать из избранного' : 'В избранное'} aria-pressed={pinned}>
+      <button class="pin" class:on={pinned} onclick={() => onpin(card)} title={pinned ? t('Убрать из избранного') : t('В избранное')} aria-pressed={pinned}>
         <Icon name="pin" size={13} />
       </button>
     {/if}
@@ -70,7 +71,7 @@
   <div class="val">
     <span class="num mono" style="color:{missing ? '' : 'var(--text)'}">{value}</span>
     {#if card.footer}<span class="unit">{card.footer}</span>{/if}
-    {#if delta}<span class="delta mono" title="Изменение за сутки">{delta.up ? '▲' : '▼'} {delta.text}</span>{/if}
+    {#if delta}<span class="delta mono" title={t('Изменение за сутки')}>{delta.up ? '▲' : '▼'} {delta.text}</span>{/if}
   </div>
   <div class="sp"><Spark data={spark} {color} height={38} /></div>
 </div>

@@ -1,4 +1,5 @@
 // Small fetch helpers around the SmartHub backend.
+import { t } from './i18n.js';
 
 async function req(method, url, body) {
   const opt = { method, headers: {} };
@@ -8,7 +9,7 @@ async function req(method, url, body) {
   }
   let r;
   try { r = await fetch(url, opt); }
-  catch { throw new Error('Нет связи с программой SmartHub'); }
+  catch { throw new Error(t('Нет связи с программой SmartHub')); }
   let data = null;
   const text = await r.text();
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -40,13 +41,13 @@ export function fmtValue(state, pattern) {
 export function timeAgo(ms) {
   if (!ms) return '';
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  if (s < 5) return 'только что';
-  if (s < 60) return `${s} с назад`;
+  if (s < 5) return t('только что');
+  if (s < 60) return t('{0} с назад', s);
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} мин назад`;
+  if (m < 60) return t('{0} мин назад', m);
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} ч назад`;
-  return `${Math.round(h / 24)} д назад`;
+  if (h < 24) return t('{0} ч назад', h);
+  return t('{0} д назад', Math.round(h / 24));
 }
 
 export async function copy(text) {

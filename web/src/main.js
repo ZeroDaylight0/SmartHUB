@@ -2,6 +2,7 @@ import { mount } from 'svelte';
 import '@fontsource-variable/onest';
 import '@fontsource-variable/jetbrains-mono';
 import './app.css';
+import './lib/theme.svelte.js'; // sets the theme before the first paint
 import App from './App.svelte';
 
 const start = () => mount(App, { target: document.getElementById('app') });
