@@ -12,6 +12,7 @@ async function req(method, url, body) {
   let data = null;
   const text = await r.text();
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (r.status === 401 && !url.endsWith('/api/login')) window.dispatchEvent(new Event('smarthub-login'));
   if (!r.ok) throw new Error((data && data.error) || `${r.status} ${r.statusText}`);
   return data;
 }

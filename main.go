@@ -73,9 +73,9 @@ func main() {
 	url := "http://" + localAddr(ln.Addr().String())
 	log.Printf("SmartHub %s on %s", version, url)
 	if os.Getenv("SMARTHUB_NOWINDOW") != "" {
-		log.Fatal(http.Serve(ln, gzipMiddleware(mux)))
+		log.Fatal(http.Serve(ln, guard(gzipMiddleware(mux))))
 	}
-	go func() { log.Fatal(http.Serve(ln, gzipMiddleware(mux))) }()
+	go func() { log.Fatal(http.Serve(ln, guard(gzipMiddleware(mux)))) }()
 	openWindow(url)
 }
 
@@ -272,8 +272,21 @@ func routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/events", handleEvents)
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
 		c := getCfg()
-		writeJSON(w, map[string]any{"config": c, "version": version, "proxies": serviceProxyPorts(), "lan": lanAddrs(c.Listen)})
+		writeJSON(w, map[string]any{
+			"config": c.public(), "version": version, "proxies": serviceProxyPorts(), "lan": lanAddrs(c.Listen),
+			"hasPassword": c.Access.PasswordHash != "", "local": isLoopback(r),
+		})
 	})
+	// the whole config with its secrets, for "Экспорт настроек"
+	mux.HandleFunc("GET /api/config/export", func(w http.ResponseWriter, r *http.Request) {
+		c := getCfg()
+		c.Access.PasswordHash = ""
+		w.Header().Set("Content-Disposition", `attachment; filename="smarthub.config.json"`)
+		writeJSON(w, c)
+	})
+	mux.HandleFunc("POST /api/login", handleLogin)
+	mux.HandleFunc("POST /api/logout", handleLogout)
+	mux.HandleFunc("GET /api/whoami", handleWhoami)
 	mux.HandleFunc("PUT /api/config", func(w http.ResponseWriter, r *http.Request) {
 		c := defaultConfig()
 		if err := readJSON(r, c); err != nil {
@@ -290,6 +303,7 @@ func routes(mux *http.ServeMux) {
 		}
 		uniqueServiceIDs(c.Services)
 		old := getCfg()
+		pwChanged := c.mergeSecrets(old)
 		if err := setCfg(c); err != nil {
 			writeErr(w, 500, err)
 			return
@@ -299,6 +313,9 @@ func routes(mux *http.ServeMux) {
 		}
 		if old.OpenHAB.URL != c.OpenHAB.URL || old.OpenHAB.Token != c.OpenHAB.Token {
 			restartOHStream()
+		}
+		if pwChanged {
+			sessions.dropAll() // a new password logs every device out
 		}
 		restartServiceProxies()
 		writeJSON(w, map[string]any{"ok": true})
