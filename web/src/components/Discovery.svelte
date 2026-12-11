@@ -193,9 +193,9 @@
   .dev:hover { background: var(--surface-2); }
   .dev.off { opacity: .6; }
   .kind { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; flex: none; background: var(--surface-hover); color: var(--text-muted); }
-  .kind.tasmota { background: #10283a; color: #4cc3e8; }
-  .kind.esphome { background: #0f2219; color: #4cc38a; }
-  .kind.arduino { background: #2a1f0e; color: #e5a13a; }
+  .kind.tasmota { background: var(--kind-tasmota-bg); color: var(--kind-tasmota); }
+  .kind.esphome { background: var(--kind-esphome-bg); color: var(--kind-esphome); }
+  .kind.arduino { background: var(--kind-arduino-bg); color: var(--kind-arduino); }
   .info { flex: 1; min-width: 0; }
   .nm { display: flex; align-items: center; gap: 7px; font-weight: 600; }
   .kinds { display: flex; gap: 6px; }

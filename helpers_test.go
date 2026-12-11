@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"unicode/utf8"
 )
@@ -90,5 +91,22 @@ func TestDownsampleKeepsExtremes(t *testing.T) {
 	}
 	if !hi || !lo {
 		t.Fatal("spikes lost")
+	}
+}
+
+func TestSubscribeTopics(t *testing.T) {
+	cases := []struct {
+		in   []string
+		want string
+	}{
+		{nil, "#"},
+		{[]string{" ", ""}, "#"},
+		{[]string{"tele/#", " stat/# ", "tele/#"}, "tele/#,stat/#"},
+		{[]string{"tele/#", "#"}, "#"},
+	}
+	for _, c := range cases {
+		if got := strings.Join(subscribeTopics(c.in), ","); got != c.want {
+			t.Errorf("subscribeTopics(%q) = %q, want %q", c.in, got, c.want)
+		}
 	}
 }

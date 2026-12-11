@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte';
   import Card from './Card.svelte';
   import ChartModal from './ChartModal.svelte';
+  import { seriesColors } from '../lib/theme.svelte.js';
 
   let data = $state(null);
   let error = $state('');
@@ -22,7 +23,7 @@
     localStorage.setItem('sh.fav', JSON.stringify(fav));
   }
 
-  const colors = ['#a98bff', '#4cc3e8', '#f0c38a', '#4cc38a', '#ff8a97', '#e5a13a'];
+  const colors = $derived(seriesColors().slice(0, 6));
 
   async function load() {
     loading = true; error = '';
@@ -228,7 +229,7 @@
   @media (pointer: coarse) { .kbd { display: none; } }
   .clear:hover { background: var(--surface-hover); color: var(--text); }
   .clear :global(svg) { position: static; }
-  .favb { border-color: var(--accent-soft-line); background: linear-gradient(180deg, rgb(123 76 245 / 0.07), transparent 120px), color-mix(in srgb, var(--surface) 88%, transparent); }
+  .favb { border-color: var(--accent-soft-line); background: linear-gradient(180deg, var(--accent-soft), transparent 120px), color-mix(in srgb, var(--surface) 88%, transparent); }
   .bh :global(.favicon) { color: var(--accent-text); }
   .sub .badge { margin-left: 6px; }
   @media (max-width: 760px) {

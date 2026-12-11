@@ -38,6 +38,8 @@ type Config struct {
 		Port     int    `json:"port"`
 		User     string `json:"user"`
 		Password string `json:"password"`
+		// Topics to subscribe to, e.g. "tele/#", "stat/#". Empty means everything ("#").
+		Topics []string `json:"topics,omitempty"`
 	} `json:"mqtt"`
 
 	Discovery struct {

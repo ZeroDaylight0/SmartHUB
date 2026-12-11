@@ -5,6 +5,7 @@
   import { app, mqtt, mqttTick, loadTopics, toast } from '../lib/store.svelte.js';
   import Icon from './Icon.svelte';
   import { tooltipPlugin } from '../lib/tooltip.js';
+  import { theme, chartTheme, seriesColors } from '../lib/theme.svelte.js';
 
   const ROW = 26;
   let q = $state('');
@@ -123,15 +124,19 @@
     if (chart && chartTopic === selected && chart.root.parentNode === chartBox) { chart.setData([xs, ys]); return; }
     chart?.destroy();
     chartTopic = selected;
-    const axis = { stroke: '#8a8299', grid: { stroke: '#1f1b29' }, ticks: { stroke: '#1f1b29' }, font: '10px Onest Variable' };
+    const ct = chartTheme(), col = seriesColors()[0];
+    const axis = { stroke: ct.axis, grid: { stroke: ct.grid }, ticks: { stroke: ct.grid }, font: '10px Onest Variable' };
     chart = new uPlot({
       width: chartBox.clientWidth, height: 150, scales: { x: { time: true } },
       cursor: { points: { size: 6 } },
       axes: [{ ...axis, values: (u, sp) => sp.map((t) => new Date(t * 1000).toLocaleTimeString('ru-RU')) }, { ...axis, size: 48 }],
-      series: [{}, { label: selected, stroke: '#a98bff', width: 1.6, fill: '#a98bff22' }],
+      series: [{}, { label: selected, stroke: col, width: 1.6, fill: col + '22' }],
       plugins: [tooltipPlugin({ fmt: (v) => String(+v.toFixed(3)) })],
     }, [xs, ys], chartBox);
   }
+
+  // a new theme needs new axis colours: draw the chart again
+  $effect(() => { theme.dark; if (chart) { chart.destroy(); chart = null; drawChart(); } });
 
   // the chart follows its box: window resize, zoom, side panel
   $effect(() => {
@@ -340,10 +345,10 @@
   .seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; color: var(--text-muted); font-size: 12px; }
   .seg button.on { background: var(--accent); color: #fff; }
   .code { margin: 0; padding: 12px; background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 46vh; overflow: auto; user-select: text; }
-  .code :global(.k) { color: #c3a6ff; }
-  .code :global(.s) { color: #f0c38a; }
-  .code :global(.n) { color: #8fd3ff; }
-  .code :global(.b) { color: #ff8a97; }
+  .code :global(.k) { color: var(--code-key); }
+  .code :global(.s) { color: var(--code-str); }
+  .code :global(.n) { color: var(--code-num); }
+  .code :global(.b) { color: var(--code-bool); }
   .diff { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .cap { font-size: 11px; margin-bottom: 4px; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }

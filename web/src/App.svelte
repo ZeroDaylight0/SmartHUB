@@ -9,6 +9,8 @@
   import Settings from './components/Settings.svelte';
   import Toasts from './components/Toasts.svelte';
   import { view } from './lib/view.svelte.js';
+  import { theme, nextTheme } from './lib/theme.svelte.js';
+  const themeName = { dark: 'Тёмная', light: 'Светлая', auto: 'Как в системе' };
 
   let navMin = $state(localStorage.getItem('sh.nav') === 'min');
   // on a phone the side panel stays narrow, the screen is for the content
@@ -141,6 +143,10 @@
           {#if collapsed}<span class="mono">{view.zoom}</span>{:else}<span>Масштаб</span><span class="mono">{view.zoom}%</span>{/if}
         </div>
       {/if}
+      <button class="item" onclick={nextTheme} title="Тема: {themeName[theme.mode]}. Нажмите, чтобы сменить">
+        <Icon name={theme.mode === 'auto' ? 'contrast' : theme.dark ? 'moon' : 'sun'} size={18} />
+        {#if !collapsed}<span>Тема: {themeName[theme.mode].toLowerCase()}</span>{/if}
+      </button>
       <button class="item" class:active={app.view === 'settings'} onclick={() => go('settings')} title="Настройки (Alt+0)">
         <Icon name="settings" size={18} />
         {#if !collapsed}<span>Настройки</span>{/if}
@@ -188,8 +194,8 @@
     grid-template-columns: 220px 1fr;
     height: 100%;
     background:
-      radial-gradient(1200px 600px at 100% -10%, rgb(123 76 245 / 0.16), transparent 60%),
-      radial-gradient(900px 500px at -10% 110%, rgb(76 195 232 / 0.07), transparent 60%),
+      radial-gradient(1200px 600px at 100% -10%, var(--glow-1), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, var(--glow-2), transparent 60%),
       var(--bg);
     transition: grid-template-columns var(--dur-med) var(--ease-out);
   }

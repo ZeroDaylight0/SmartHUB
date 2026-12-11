@@ -7,9 +7,20 @@
   import Icon from './Icon.svelte';
   import { tooltipPlugin } from '../lib/tooltip.js';
   import { view } from '../lib/view.svelte.js';
+  import { theme, chartTheme, seriesColors } from '../lib/theme.svelte.js';
+
+  // redraw in the new colours when the theme changes
+  let themeSeen = theme.dark;
+  $effect(() => {
+    const d = theme.dark;
+    if (d === themeSeen) return;
+    themeSeen = d;
+    stats = stats.map((s, i) => ({ ...s, color: colors[i % colors.length] }));
+    if (lastData) draw(lastData);
+  });
 
   let { title, list, unit = '', onclose } = $props();
-  const colors = ['#a98bff', '#4cc3e8', '#f0c38a', '#4cc38a', '#ff8a97', '#e5a13a', '#8fd3ff', '#d68cff'];
+  const colors = $derived(seriesColors());
   const rangesList = ['1h', '6h', '12h', '24h', '3d', '7d', '30d', '365d'];
   const names = { '1h': '1 ч', '6h': '6 ч', '12h': '12 ч', '24h': 'Сутки', '3d': '3 дня', '7d': 'Неделя', '30d': 'Месяц', '365d': 'Год' };
 
@@ -88,7 +99,8 @@
   function draw(data) {
     plot?.destroy();
     const w = box.clientWidth, h = box.clientHeight;
-    const axis = { stroke: '#8a8299', grid: { stroke: '#1f1b29', width: 1 }, ticks: { stroke: '#1f1b29' }, font: '11px Onest Variable, system-ui' };
+    const ct = chartTheme();
+    const axis = { stroke: ct.axis, grid: { stroke: ct.grid, width: 1 }, ticks: { stroke: ct.grid }, font: '11px Onest Variable, system-ui' };
     plot = new uPlot({
       width: w, height: h,
       cursor: { drag: { x: true, y: false }, points: { size: 7 } },
@@ -171,7 +183,7 @@
 </div>
 
 <style>
-  .back { position: fixed; inset: 0; z-index: 50; background: rgb(5 4 8 / 0.7); backdrop-filter: blur(4px); display: grid; place-items: center; animation: fade-in var(--dur-med) var(--ease-out); }
+  .back { position: fixed; inset: 0; z-index: 50; background: var(--backdrop); backdrop-filter: blur(4px); display: grid; place-items: center; animation: fade-in var(--dur-med) var(--ease-out); }
   .modal { width: min(1200px, 94vw); height: min(720px, 88vh); display: flex; flex-direction: column; background: var(--surface); box-shadow: var(--shadow-pop); }
   .head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; flex-wrap: wrap; }
   .t { font-size: 16px; font-weight: 700; }

@@ -6,6 +6,7 @@
 
   let c = $state(JSON.parse(JSON.stringify(app.config)));
   let subnets = $state(c.discovery.subnets.join(', '));
+  let mqTopics = $state((c.mqtt.topics || []).join(', '));
   let showToken = $state(false);
   let persistence = $state(null);
   let nr = $state(null);
@@ -64,6 +65,7 @@
   async function save() {
     saving = true;
     c.discovery.subnets = subnets.split(/[,\s]+/).map((s) => s.trim().replace(/\.$/, '')).filter(Boolean);
+    c.mqtt.topics = mqTopics.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
     c.mqtt.port = +c.mqtt.port; c.discovery.from = +c.discovery.from; c.discovery.to = +c.discovery.to; c.discovery.port = +c.discovery.port;
     c.services = c.services.filter((s) => s.name && s.url).map((s) => ({ ...s, id: s.id || s.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'svc' + Math.random().toString(36).slice(2, 6) }));
     try {
@@ -145,6 +147,9 @@
           <div><span class="label">Логин</span><input class="input" bind:value={c.mqtt.user} /></div>
           <div><span class="label">Пароль</span><input class="input" type="password" bind:value={c.mqtt.password} /></div>
         </div>
+        <div><span class="label">Подписаться только на (через запятую, пусто = на все топики)</span>
+          <input class="input mono" placeholder="tele/#, stat/#, esphome/#" bind:value={mqTopics} /></div>
+        <div class="faint small">На загруженном брокере это экономит память и трафик. Мастер видит JSON устройства, только если его топик входит в подписку.</div>
       </section>
 
       <section class="panel sec">

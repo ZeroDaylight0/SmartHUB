@@ -70,7 +70,13 @@ func startMQTT() {
 	opts.SetOnConnectHandler(func(cl mqtt.Client) {
 		log.Printf("MQTT connected")
 		events.publish("mq", true)
-		cl.Subscribe("#", 0, onMessage)
+		filters := map[string]byte{}
+		for _, t := range subscribeTopics(c.MQTT.Topics) {
+			filters[t] = 0
+		}
+		if tok := cl.SubscribeMultiple(filters, onMessage); tok.WaitTimeout(5*time.Second) && tok.Error() != nil {
+			log.Printf("MQTT subscribe: %v", tok.Error())
+		}
 	})
 	opts.SetConnectionLostHandler(func(cl mqtt.Client, err error) {
 		log.Printf("MQTT lost: %v", err)
@@ -81,6 +87,27 @@ func startMQTT() {
 	mqClient = cl
 	mqClientMu.Unlock()
 	cl.Connect()
+}
+
+// subscribeTopics cleans the list from the settings; empty means every topic.
+func subscribeTopics(list []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, t := range list {
+		t = strings.TrimSpace(t)
+		if t == "" || seen[t] {
+			continue
+		}
+		if t == "#" {
+			return []string{"#"}
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	if len(out) == 0 {
+		return []string{"#"}
+	}
+	return out
 }
 
 func client() mqtt.Client {

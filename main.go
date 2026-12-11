@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync"
@@ -294,7 +295,7 @@ func routes(mux *http.ServeMux) {
 			writeErr(w, 500, err)
 			return
 		}
-		if old.MQTT != c.MQTT {
+		if !reflect.DeepEqual(old.MQTT, c.MQTT) {
 			restartMQTT()
 		}
 		if old.OpenHAB.URL != c.OpenHAB.URL || old.OpenHAB.Token != c.OpenHAB.Token {
