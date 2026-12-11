@@ -105,7 +105,10 @@
   let chart;
   async function loadDetail() {
     if (!selected) return;
-    const d = await api.get('/api/mqtt/topic?t=' + encodeURIComponent(selected));
+    const t = selected;
+    let d;
+    try { d = await api.get('/api/mqtt/topic?t=' + encodeURIComponent(t)); } catch { return; }
+    if (t !== selected) return; // another topic was picked meanwhile
     detail = d;
     if (!pubOpen) pub.topic = selected;
     await tick();
@@ -140,7 +143,7 @@
 
   // live refresh of the selected topic
   onMount(() => {
-    loadTopics().then(build);
+    loadTopics().then(build).catch((e) => toast(e.message, 'error'));
     const fn = (u) => { if (selected && u.some((x) => x.t === selected)) loadDetail(); };
     mqtt.listeners.add(fn);
     const iv = setInterval(() => { if (detail) detail = { ...detail }; }, 5000);

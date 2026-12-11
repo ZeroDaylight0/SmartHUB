@@ -6,7 +6,9 @@ async function req(method, url, body) {
     opt.headers['Content-Type'] = 'application/json';
     opt.body = JSON.stringify(body);
   }
-  const r = await fetch(url, opt);
+  let r;
+  try { r = await fetch(url, opt); }
+  catch { throw new Error('Нет связи с программой SmartHub'); }
   let data = null;
   const text = await r.text();
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -26,8 +28,11 @@ export function fmtValue(state, pattern) {
   const num = parseFloat(state);
   if (!Number.isFinite(num) || !/^\s*-?[\d.]+(e[-+]?\d+)?(\s|$)/i.test(state)) return state;
   let digits = 2;
-  const m = pattern && /%\.(\d)f/.exec(pattern);
-  if (m) digits = +m[1];
+  if (pattern) {
+    const m = /%(?:\d*)\.(\d+)f/.exec(pattern);
+    if (m) digits = Math.min(+m[1], 10);
+    else if (/%\d*d/.test(pattern)) digits = 0; // %d: whole numbers
+  }
   return num.toFixed(digits);
 }
 

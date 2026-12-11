@@ -40,11 +40,25 @@
 
   const services = $derived((app.config?.services || []).filter((s) => s.url));
 
+  // a view that exists: a main screen, settings or a configured service tab
+  function known(id) {
+    if (id === 'settings' || main.some((m) => m.id === id)) return true;
+    return id.startsWith('svc:') && services.some((s) => 'svc:' + s.id === id);
+  }
+
   function go(id) {
+    if (!known(id)) id = 'dashboard';
     app.view = id;
     if (id.startsWith('svc:')) opened[id] = true;
-    location.hash = id;
+    if (decodeURIComponent(location.hash.slice(1)) !== id) location.hash = id;
   }
+
+  // other parts of the app switch views by setting app.view: keep the address in step,
+  // so Back/Forward and a page reload land on the same screen
+  $effect(() => {
+    const v = app.view;
+    if (ready && decodeURIComponent(location.hash.slice(1)) !== v) history.replaceState(null, '', '#' + v);
+  });
 
   const DEMO = !!import.meta.env.VITE_DEMO;
 
@@ -68,6 +82,7 @@
       const h = decodeURIComponent(location.hash.slice(1));
       if (h) go(h);
       ready = true;
+      window.addEventListener('hashchange', () => go(decodeURIComponent(location.hash.slice(1))));
     } catch (e) {
       error = e.message;
     }

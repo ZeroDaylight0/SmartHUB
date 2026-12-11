@@ -19,7 +19,8 @@
     loading = true; error = '';
     try {
       const r = await api.get('/api/oh/dashboard');
-      for (const k in r.items) items[k] = r.items[k];
+      r.blocks = r.blocks || [];
+      for (const k in r.items || {}) items[k] = r.items[k];
       data = r;
     } catch (e) {
       error = e.message;
@@ -71,7 +72,12 @@
     return cols;
   });
 
-  const span = (w) => (w === '25' ? 1 : w === '100' ? 4 : w === '33' ? 1 : 2);
+  // openHAB column width (percent) -> columns out of 4
+  const span = (w) => {
+    const p = parseFloat(w);
+    if (!p) return 2;
+    return Math.min(4, Math.max(1, Math.round(p / 25)));
+  };
 
   function toggle(key) {
     collapsed[key] = !collapsed[key];

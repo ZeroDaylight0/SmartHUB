@@ -21,11 +21,14 @@
   let stats = $state([]);
   let hidden = $state({});
 
+  let reqId = 0;
   async function load() {
+    const my = ++reqId; // a slow answer for an older range must not replace a newer one
     loading = true; err = '';
     localStorage.setItem('sh.range', range);
     try {
       const res = await chartHistory(list, range);
+      if (my !== reqId) return;
       // merge series on one time axis
       const ts = new Set();
       const maps = list.map((n) => {
@@ -38,16 +41,18 @@
       const data = [xs, ...maps.map((m) => xs.map((t) => (m.has(t) ? m.get(t) : null)))];
       stats = list.map((n, i) => {
         const v = (Array.isArray(res[n]) ? res[n] : []).map((p) => p[1]);
+        let min = null, max = null, sum = 0;
+        for (const x of v) { if (min === null || x < min) min = x; if (max === null || x > max) max = x; sum += x; }
         return {
           name: n, color: colors[i % colors.length],
-          min: v.length ? Math.min(...v) : null, max: v.length ? Math.max(...v) : null,
-          avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null,
+          min, max, avg: v.length ? sum / v.length : null,
           error: res[n]?.error,
         };
       });
       draw(data);
       if (!xs.length) err = stats.find((s) => s.error)?.error || 'Нет данных за этот период. Проверьте persistence для этих items.';
     } catch (e) {
+      if (my !== reqId) return;
       err = e.message;
     }
     loading = false;
