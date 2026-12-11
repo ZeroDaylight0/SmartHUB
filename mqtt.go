@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
@@ -37,12 +38,13 @@ type histPoint struct {
 }
 
 var (
-	mqMu     sync.RWMutex
-	mqTopics = map[string]*topicState{}
-	mqDirty  = map[string]struct{}{}
-	mqClient mqtt.Client
-	mqRate   int // messages during the last second
-	mqCount  int
+	mqMu       sync.RWMutex
+	mqTopics   = map[string]*topicState{}
+	mqDirty    = map[string]struct{}{}
+	mqClient   mqtt.Client // guarded by mqClientMu: settings can replace it at any time
+	mqClientMu sync.RWMutex
+	mqRate     int // messages during the last second
+	mqCount    int
 )
 
 func randID() string {
@@ -74,15 +76,22 @@ func startMQTT() {
 		log.Printf("MQTT lost: %v", err)
 		events.publish("mq", false)
 	})
-	mqClient = mqtt.NewClient(opts)
-	mqClient.Connect()
+	cl := mqtt.NewClient(opts)
+	mqClientMu.Lock()
+	mqClient = cl
+	mqClientMu.Unlock()
+	cl.Connect()
 }
 
-var flushOnce sync.Once
+func client() mqtt.Client {
+	mqClientMu.RLock()
+	defer mqClientMu.RUnlock()
+	return mqClient
+}
 
 func restartMQTT() {
-	if mqClient != nil {
-		mqClient.Disconnect(200)
+	if cl := client(); cl != nil {
+		cl.Disconnect(200)
 	}
 	mqMu.Lock()
 	mqTopics = map[string]*topicState{}
@@ -91,7 +100,10 @@ func restartMQTT() {
 	startMQTT()
 }
 
-func mqttConnected() bool { return mqClient != nil && mqClient.IsConnectionOpen() }
+func mqttConnected() bool {
+	cl := client()
+	return cl != nil && cl.IsConnectionOpen()
+}
 
 func init() {
 	// push changed topics to the browser in small batches
@@ -172,11 +184,24 @@ func summarize(t string, st *topicState) topicSummary {
 	if st == nil {
 		return topicSummary{T: t, D: true}
 	}
-	p := string(st.Payload)
-	if len(p) > previewLen {
-		p = p[:previewLen]
+	return topicSummary{T: t, P: cutUTF8(string(st.Payload), previewLen), R: st.Retained, N: st.Count, TS: st.Last.UnixMilli()}
+}
+
+// cutUTF8 shortens s to at most n bytes without splitting a character in two
+// (a half character turns into "\ufffd" in JSON, e.g. in Cyrillic payloads).
+func cutUTF8(s string, n int) string {
+	if len(s) <= n {
+		return s
 	}
-	return topicSummary{T: t, P: p, R: st.Retained, N: st.Count, TS: st.Last.UnixMilli()}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
+// validTopic reports whether t can be published to: not empty, no wildcards.
+func validTopic(t string) bool {
+	return t != "" && !strings.ContainsAny(t, "#+\x00")
 }
 
 func handleTopics(w http.ResponseWriter, r *http.Request) {
@@ -221,17 +246,29 @@ func handlePublish(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err)
 		return
 	}
-	if req.Topic == "" || strings.ContainsAny(req.Topic, "#+") {
-		writeErr(w, 400, fmt.Errorf("неверный топик"))
+	if !validTopic(req.Topic) {
+		writeErr(w, 400, fmt.Errorf("неверный топик: в нём не должно быть # и +"))
 		return
 	}
-	tok := mqClient.Publish(req.Topic, req.QoS, req.Retain, req.Payload)
+	if req.QoS > 2 {
+		writeErr(w, 400, fmt.Errorf("QoS может быть 0, 1 или 2"))
+		return
+	}
+	if !mqttConnected() {
+		writeErr(w, 502, fmt.Errorf("нет связи с MQTT-брокером"))
+		return
+	}
+	tok := client().Publish(req.Topic, req.QoS, req.Retain, req.Payload)
+	if !tok.WaitTimeout(5 * time.Second) {
+		writeErr(w, 502, fmt.Errorf("брокер не ответил за 5 секунд"))
+		return
+	}
+	if err := tok.Error(); err != nil {
+		writeErr(w, 502, fmt.Errorf("не удалось отправить: %v", err))
+		return
+	}
 	if req.Retain {
 		markRetained(req.Topic)
-	}
-	if !tok.WaitTimeout(5*time.Second) || tok.Error() != nil {
-		writeErr(w, 502, fmt.Errorf("не удалось отправить: %v", tok.Error()))
-		return
 	}
 	writeJSON(w, map[string]any{"ok": true})
 }
@@ -246,6 +283,14 @@ func handleClearRetained(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err)
 		return
 	}
+	if !validTopic(req.Topic) {
+		writeErr(w, 400, fmt.Errorf("неверный топик"))
+		return
+	}
+	if !mqttConnected() {
+		writeErr(w, 502, fmt.Errorf("нет связи с MQTT-брокером"))
+		return
+	}
 	mqMu.RLock()
 	var list []string
 	list = append(list, req.Topic) // an empty retained message is harmless if nothing was retained
@@ -258,10 +303,14 @@ func handleClearRetained(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	mqMu.RUnlock()
+	cleared := 0
 	for _, t := range list {
-		mqClient.Publish(t, 0, true, []byte{}).WaitTimeout(3 * time.Second)
+		tok := client().Publish(t, 0, true, []byte{})
+		if tok.WaitTimeout(3*time.Second) && tok.Error() == nil {
+			cleared++
+		}
 	}
-	writeJSON(w, map[string]any{"cleared": len(list)})
+	writeJSON(w, map[string]any{"cleared": cleared})
 }
 
 // lastPayload is used by the wizard to look at what a device actually sends.

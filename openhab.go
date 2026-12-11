@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -72,6 +73,26 @@ func ohJSON(method, path string, body any, out any) error {
 
 // ---------- live item states via openHAB SSE ----------
 
+// ohStreamCancel stops the current event stream, so a new address or token
+// from the settings is used right away instead of after the old stream breaks.
+var (
+	ohStreamMu     sync.Mutex
+	ohStreamCancel context.CancelFunc
+	ohRestart      = make(chan struct{}, 1)
+)
+
+func restartOHStream() {
+	ohStreamMu.Lock()
+	if ohStreamCancel != nil {
+		ohStreamCancel()
+	}
+	ohStreamMu.Unlock()
+	select {
+	case ohRestart <- struct{}{}:
+	default:
+	}
+}
+
 func ohEventLoop() {
 	pending := map[string]string{}
 	var mu sync.Mutex
@@ -86,22 +107,33 @@ func ohEventLoop() {
 		}
 	}()
 	for {
-		err := ohStream(func(item, state string) {
+		ctx, cancel := context.WithCancel(context.Background())
+		ohStreamMu.Lock()
+		ohStreamCancel = cancel
+		ohStreamMu.Unlock()
+		err := ohStream(ctx, func(item, state string) {
 			mu.Lock()
 			pending[item] = state
 			mu.Unlock()
 		})
+		cancel()
 		ohOnline.Store(false)
 		events.publish("oh", false)
 		log.Printf("openHAB events: %v, reconnecting", err)
-		time.Sleep(5 * time.Second)
+		select {
+		case <-time.After(5 * time.Second):
+		case <-ohRestart: // settings changed: reconnect at once
+		}
 	}
 }
 
-func ohStream(fn func(item, state string)) error {
+func ohStream(ctx context.Context, fn func(item, state string)) error {
 	c := getCfg()
-	req, _ := http.NewRequest("GET", strings.TrimRight(c.OpenHAB.URL, "/")+
+	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(c.OpenHAB.URL, "/")+
 		"/rest/events?topics=openhab/items/*/statechanged", nil)
+	if err != nil {
+		return err
+	}
 	if c.OpenHAB.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.OpenHAB.Token)
 	}
@@ -243,7 +275,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 502, err)
 		return
 	}
-	var blocks []dashBlock
+	blocks := []dashBlock{} // an empty page is [] in JSON, not null
 	for _, b := range pg.Slots["default"] {
 		var cards []dashCard
 		collectCards(b, "", &cards)
@@ -318,6 +350,7 @@ func handleHistory(w http.ResponseWriter, r *http.Request) {
 			histMu.Unlock()
 			if !ok || time.Since(e.at) > ttl {
 				sem <- struct{}{}
+				pruneHistCache()
 				data, err := fetchHistory(item, dur, points)
 				<-sem
 				if err != nil {
@@ -338,6 +371,18 @@ func handleHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	wg.Wait()
 	writeJSON(w, out)
+}
+
+// pruneHistCache drops entries nobody asked for in a while, so the cache does
+// not grow for as long as the program runs.
+func pruneHistCache() {
+	histMu.Lock()
+	defer histMu.Unlock()
+	for k, e := range histCache {
+		if time.Since(e.at) > 10*time.Minute {
+			delete(histCache, k)
+		}
+	}
 }
 
 func fetchHistory(item string, dur time.Duration, points int) ([][2]float64, error) {
@@ -425,12 +470,21 @@ func handleCommand(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err)
 		return
 	}
+	if strings.TrimSpace(req.Item) == "" {
+		writeErr(w, 400, fmt.Errorf("не указан item"))
+		return
+	}
 	resp, err := ohDo("POST", "/rest/items/"+url.PathEscape(req.Item), req.Command, "text/plain")
 	if err != nil {
 		writeErr(w, 502, err)
 		return
 	}
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		writeErr(w, 502, fmt.Errorf("openHAB: %d %s", resp.StatusCode, strings.TrimSpace(string(b))))
+		return
+	}
 	writeJSON(w, map[string]any{"status": resp.StatusCode})
 }
 

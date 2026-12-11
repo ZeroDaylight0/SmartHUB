@@ -39,11 +39,16 @@ func (m omap) MarshalJSON() ([]byte, error) {
 
 var yamlPlain = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_ .\-()/]*$`)
 
+// words a YAML reader would turn into booleans or null if left unquoted
+var yamlReserved = map[string]bool{
+	"true": true, "false": true, "null": true, "yes": true, "no": true,
+	"on": true, "off": true, "y": true, "n": true, "~": true,
+}
+
 func yamlScalar(v any) string {
 	switch t := v.(type) {
 	case string:
-		if t != "" && yamlPlain.MatchString(t) && !strings.HasSuffix(t, " ") &&
-			t != "true" && t != "false" && t != "null" && t != "yes" && t != "no" {
+		if t != "" && yamlPlain.MatchString(t) && !strings.HasSuffix(t, " ") && !yamlReserved[strings.ToLower(t)] {
 			return t
 		}
 		b, _ := json.Marshal(t)

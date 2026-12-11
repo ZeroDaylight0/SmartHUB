@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -73,10 +74,13 @@ var translit = map[rune]string{
 	'а': "a", 'б': "b", 'в': "v", 'г': "g", 'д': "d", 'е': "e", 'ё': "e", 'ж': "zh", 'з': "z", 'и': "i",
 	'й': "y", 'к': "k", 'л': "l", 'м': "m", 'н': "n", 'о': "o", 'п': "p", 'р': "r", 'с': "s", 'т': "t",
 	'у': "u", 'ф': "f", 'х': "h", 'ц': "c", 'ч': "ch", 'ш': "sh", 'щ': "sch", 'ъ': "", 'ы': "y", 'ь': "",
-	'э': "e", 'ю': "yu", 'я': "ya",
+	'э': "e", 'ю': "yu", 'я': "ya", 'і': "i", 'ї': "yi", 'є': "ye", 'ґ': "g",
 }
 
-var nonIdent = regexp.MustCompile(`[^A-Za-z0-9_]+`)
+var (
+	nonIdent   = regexp.MustCompile(`[^A-Za-z0-9_]+`)
+	underscore = regexp.MustCompile(`_+`)
+)
 
 // ident turns any text into a valid openHAB name part.
 func ident(s string) string {
@@ -93,7 +97,7 @@ func ident(s string) string {
 		}
 	}
 	out := strings.Trim(nonIdent.ReplaceAllString(b.String(), "_"), "_")
-	return regexp.MustCompile(`_+`).ReplaceAllString(out, "_")
+	return underscore.ReplaceAllString(out, "_")
 }
 
 // DeviceID: 192.168.1.34 -> 1_34
@@ -146,6 +150,12 @@ func buildPlan(req WizardReq) (*wizardPlan, error) {
 	nameID := ident(req.Name)
 	if nameID == "" {
 		return nil, fmt.Errorf("имя устройства должно содержать буквы или цифры")
+	}
+	if nameID[0] >= '0' && nameID[0] <= '9' {
+		nameID = "D" + nameID // openHAB item names must start with a letter
+	}
+	if req.DeviceID == "" {
+		return nil, fmt.Errorf("не удалось составить ID устройства: укажите его вручную")
 	}
 	if req.ThingLabel == "" {
 		req.ThingLabel = req.Name + " " + req.IP
@@ -477,14 +487,9 @@ func getPageRaw(page string) (*rawPage, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b := make([]byte, 0, 1<<20)
-	buf := make([]byte, 32*1024)
-	for {
-		n, e := resp.Body.Read(buf)
-		b = append(b, buf[:n]...)
-		if e != nil {
-			break
-		}
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("страница %s: %v", page, err)
 	}
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("страница %s: %d %s", page, resp.StatusCode, string(b))
@@ -516,7 +521,7 @@ func appendBlock(page string, block omap) (string, error) {
 	}
 	dir := filepath.Join(baseDir, "backups")
 	_ = os.MkdirAll(dir, 0755)
-	backup := filepath.Join(dir, fmt.Sprintf("page-%s-%s.json", page, time.Now().Format("2006-01-02_15-04-05")))
+	backup := filepath.Join(dir, fmt.Sprintf("page-%s-%s.json", ident(page), time.Now().Format("2006-01-02_15-04-05")))
 	if err := os.WriteFile(backup, p.raw, 0644); err != nil {
 		return "", fmt.Errorf("не удалось сохранить бэкап: %v", err)
 	}

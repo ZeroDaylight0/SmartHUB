@@ -186,8 +186,9 @@ func markKnown(d *Device, known map[string]string) {
 		case strings.HasPrefix(k, "uid:"):
 			hit = strings.HasSuffix(k, ":"+id)
 		case strings.HasPrefix(k, "label:"):
+			// whole numbers only: 192.168.1.3 must not match a label with 192.168.1.34
 			l := k[6:]
-			hit = strings.Contains(l, d.IP) || strings.Contains(l, strings.ReplaceAll(id, "_", "."))
+			hit = containsToken(l, d.IP) || containsToken(l, strings.ReplaceAll(id, "_", "."))
 		case strings.HasPrefix(k, "topic:"):
 			hit = strings.Contains(k, "_"+id+"/") || (d.Topic != "" && strings.Contains(k, "/"+d.Topic+"/"))
 		}
@@ -195,6 +196,27 @@ func markKnown(d *Device, known map[string]string) {
 			d.Known, d.ThingUID = true, uid
 			return
 		}
+	}
+}
+
+// containsToken reports whether sub occurs in s with no digit or dot right
+// before or after it.
+func containsToken(s, sub string) bool {
+	if sub == "" {
+		return false
+	}
+	isPart := func(c byte) bool { return c == '.' || (c >= '0' && c <= '9') }
+	for i := 0; ; {
+		j := strings.Index(s[i:], sub)
+		if j < 0 {
+			return false
+		}
+		j += i
+		end := j + len(sub)
+		if (j == 0 || !isPart(s[j-1])) && (end == len(s) || !isPart(s[end])) {
+			return true
+		}
+		i = j + 1
 	}
 }
 
@@ -241,10 +263,14 @@ func handleDiscoveryScan(w http.ResponseWriter, r *http.Request) {
 func runScan() {
 	defer scanRunning.Store(false)
 	c := getCfg()
+	from, to := max(c.Discovery.From, 1), min(c.Discovery.To, 254)
 	var ips []string
 	for _, s := range c.Discovery.Subnets {
 		s = strings.TrimSuffix(strings.TrimSpace(s), ".")
-		for i := c.Discovery.From; i <= c.Discovery.To; i++ {
+		if strings.Count(s, ".") != 2 { // only "192.168.1" style prefixes make sense here
+			continue
+		}
+		for i := from; i <= to; i++ {
 			ips = append(ips, fmt.Sprintf("%s.%d", s, i))
 		}
 	}
