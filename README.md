@@ -48,9 +48,11 @@ About 9 MB, no installer, no runtime to set up. Runs on any Windows PC in your n
 ### Dashboard
 - **Your page, faster.** Blocks and cards from your openHAB page (`oh-block`, `oh-label-card`) in a column layout without gaps.
 - **Live values and sparklines.** Every card shows the current value and the last 24 hours.
-- **Full charts.** Click a card for a chart from 1 hour to 1 year, with drag-to-zoom and min, average and max.
+- **Full charts.** Click a card for a chart from 1 hour to 1 year, with drag-to-zoom and min, average and max. Download the shown period as CSV (opens in Excel).
+- **Favourites.** Pin any card and it appears in a Favourites block at the top. Each card also shows how much the value changed over the day.
 - **Many series on one chart.** Cards with several `actionAnalyzerItems` draw them together, for example every battery cell.
-- **Search and folding.** Find a device or a value, collapse the blocks you don't need.
+- **Search and folding.** Find a device or a value (press `/`), collapse the blocks you don't need.
+- **Keyboard.** `Alt+1…4` switch screens, `Alt+0` opens the settings.
 
 ### MQTT Explorer
 - **Every topic as a tree**, with search by topic and by payload.
@@ -176,7 +178,7 @@ New releases are built by GitHub Actions: change `version` in `main.go` and push
 
 SmartHub — быстрое окно для openHAB, Node-RED и MQTT. Один переносимый exe без установки, работает на любом ПК с Windows в локальной сети.
 
-- **Дашборд**: блоки и карточки со страницы openHAB `overview` без пустых мест, живые значения, графики за сутки на каждой карточке, полный график от часа до года, все ячейки батареи на одном графике.
+- **Дашборд**: блоки и карточки со страницы openHAB `overview` без пустых мест, живые значения, графики за сутки на каждой карточке, полный график от часа до года с выгрузкой в CSV, все ячейки батареи на одном графике. Избранные карточки (значок булавки) собираются в блок «Избранное» сверху, на карточке видно изменение за сутки. `/` открывает поиск, `Alt+1…4` переключают экраны, `Alt+0` открывает настройки.
 - **MQTT Explorer**: дерево топиков с поиском по названию и содержимому, подсветка JSON, сравнение с прошлым сообщением, графики числовых топиков, публикация и удаление retained.
 - **Автообнаружение**: сканирует подсети на порту 80, находит Tasmota, ESPHome и Arduino, делит на новые, текущие и скрытые, добавление вручную.
 - **Автодобавление**: по имени и IP создаёт узлы Node-RED, Thing, каналы, items, связи и блок с графиками в конце страницы `overview`. Режимы BMS и солнечных панелей. Ничего существующего не перезаписывается, страница сохраняется в `backups/` перед каждым изменением.

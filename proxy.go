@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"html"
 	"log"
 	"net"
 	"net/http"
@@ -86,7 +87,7 @@ func startServiceProxies() {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.WriteHeader(502)
 				w.Write([]byte(`<body style="background:#0b0910;color:#c9c2d6;font:14px system-ui;display:grid;place-items:center;height:90vh">` +
-					`<div>Сервис ` + s.Name + ` недоступен: ` + err.Error() + `</div></body>`))
+					`<div>Сервис ` + html.EscapeString(s.Name) + ` недоступен: ` + html.EscapeString(err.Error()) + `</div></body>`))
 			},
 		}
 		srv := &http.Server{Handler: rp}

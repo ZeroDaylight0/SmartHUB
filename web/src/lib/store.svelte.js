@@ -10,6 +10,7 @@ export const app = $state({
   mqtt: false,
   openhab: false,
   rate: 0,
+  backend: true, // the SmartHub program itself answers
   wizardPrefill: null,
   toasts: [],
 });
@@ -28,13 +29,19 @@ const discListeners = new Set();
 export function onDiscovery(fn) { discListeners.add(fn); return () => discListeners.delete(fn); }
 
 let tid = 0;
-export function toast(text, kind = 'info', ms = 3500) {
+export function toast(text, kind = 'info', ms = kind === 'error' ? 6000 : 3500) {
   const id = ++tid;
+  // the same message twice in a row is shown once
+  const same = app.toasts.find((t) => t.text === text && t.kind === kind);
+  if (same) dismiss(same.id);
   app.toasts.push({ id, text, kind });
-  setTimeout(() => {
-    const i = app.toasts.findIndex((t) => t.id === id);
-    if (i >= 0) app.toasts.splice(i, 1);
-  }, ms);
+  if (app.toasts.length > 4) app.toasts.splice(0, app.toasts.length - 4);
+  setTimeout(() => dismiss(id), ms);
+}
+
+export function dismiss(id) {
+  const i = app.toasts.findIndex((t) => t.id === id);
+  if (i >= 0) app.toasts.splice(i, 1);
 }
 
 export async function loadConfig() {
@@ -86,6 +93,9 @@ export function connectEvents() {
         break;
     }
   };
-  es.onerror = () => { app.mqtt = false; };
-  api.get('/api/status').then((s) => { app.mqtt = s.mqtt; app.openhab = s.openhab; }).catch(() => {});
+  // the backend only reports changes, so after every (re)connect ask for the current state
+  const status = () => api.get('/api/status').then((s) => { app.mqtt = s.mqtt; app.openhab = s.openhab; app.backend = true; }).catch(() => {});
+  es.onopen = status;
+  es.onerror = () => { app.mqtt = false; app.openhab = false; app.backend = false; };
+  status();
 }

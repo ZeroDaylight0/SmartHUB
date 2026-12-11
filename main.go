@@ -250,6 +250,24 @@ func readJSON(r *http.Request, v any) error {
 	return json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(v)
 }
 
+// uniqueServiceIDs gives every service tab its own id: two tabs with the same
+// id would share one proxy port and break the tab list.
+func uniqueServiceIDs(list []Service) {
+	seen := map[string]bool{}
+	for i := range list {
+		id := list[i].ID
+		if id == "" {
+			id = "svc"
+		}
+		base := id
+		for n := 2; seen[id]; n++ {
+			id = fmt.Sprintf("%s%d", base, n)
+		}
+		seen[id] = true
+		list[i].ID = id
+	}
+}
+
 func routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/events", handleEvents)
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
@@ -262,6 +280,15 @@ func routes(mux *http.ServeMux) {
 			writeErr(w, 400, err)
 			return
 		}
+		if _, _, err := net.SplitHostPort(c.Listen); err != nil {
+			writeErr(w, 400, fmt.Errorf("неверный адрес сервера %q: нужен вид 127.0.0.1:8787", c.Listen))
+			return
+		}
+		if c.MQTT.Port <= 0 || c.MQTT.Port > 65535 {
+			writeErr(w, 400, fmt.Errorf("неверный порт MQTT: %d", c.MQTT.Port))
+			return
+		}
+		uniqueServiceIDs(c.Services)
 		old := getCfg()
 		if err := setCfg(c); err != nil {
 			writeErr(w, 500, err)
@@ -269,6 +296,9 @@ func routes(mux *http.ServeMux) {
 		}
 		if old.MQTT != c.MQTT {
 			restartMQTT()
+		}
+		if old.OpenHAB.URL != c.OpenHAB.URL || old.OpenHAB.Token != c.OpenHAB.Token {
+			restartOHStream()
 		}
 		restartServiceProxies()
 		writeJSON(w, map[string]any{"ok": true})

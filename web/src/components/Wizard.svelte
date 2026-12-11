@@ -49,6 +49,8 @@
   $effect(() => { localStorage.setItem('sh.wizard', JSON.stringify(f)); });
 
   const cfg = $derived(app.config);
+  // number of BMS cells, kept within 0..32 whatever is typed into the field
+  const cellCount = $derived(Math.min(32, Math.max(0, Math.floor(+f.cells) || 0)));
   const id = $derived(f.idTouched ? f.deviceId : idFromIp(f.ip));
   const nameId = $derived(ident(f.name));
 
@@ -83,7 +85,7 @@
     MAIN.forEach((d) => push(d, 'main'));
     if (f.bms) {
       BMS.forEach((d) => push(d, 'bms'));
-      for (let i = 1; i <= f.cells; i++) {
+      for (let i = 1; i <= cellCount; i++) {
         const key = `cell${i}`;
         out.push({
           key, group: 'cells', title: `Voltage_cell${i}`, unit: 'V',
@@ -139,8 +141,8 @@
   }
 
   function buildReq() {
-    const combined = f.bms && f.cells > 0 && f.sel.voltage
-      ? [{ title: `${f.cells}cells_in_1graph`, item: 'voltage', analyzer: Array.from({ length: f.cells }, (_, i) => `cell${i + 1}`) }]
+    const combined = f.bms && cellCount > 0 && f.sel.voltage
+      ? [{ title: `${cellCount}cells_in_1graph`, item: 'voltage', analyzer: Array.from({ length: cellCount }, (_, i) => `cell${i + 1}`) }]
       : [];
     return {
       name: f.name, ip: f.ip.trim(), deviceId: id, values: values.map(({ key, title, unit, topic, jsonPath, group }) => ({ key, title, unit, topic, jsonPath, group })),
@@ -149,9 +151,16 @@
     };
   }
 
+  // the preview belongs to the form as it was: any later change hides it,
+  // so «Создать» never runs something the user has not seen
+  const reqKey = $derived(JSON.stringify(buildReq()));
+  let planKey = '';
+  $effect(() => { if (plan && reqKey !== planKey) { plan = null; result = null; } });
+
   async function preview() {
     busy = true; plan = null; result = null;
-    try { plan = await api.post('/api/wizard/plan', buildReq()); }
+    const req = buildReq();
+    try { planKey = JSON.stringify(req); plan = await api.post('/api/wizard/plan', req); }
     catch (e) { toast(e.message, 'error', 6000); }
     busy = false;
   }
@@ -159,6 +168,7 @@
   async function apply() {
     busy = true;
     try {
+      if (JSON.stringify(buildReq()) !== planKey) { plan = null; toast('Форма изменилась: посмотрите предпросмотр ещё раз', 'info'); busy = false; return; }
       result = await api.post('/api/wizard/apply', buildReq());
       toast(result.ok ? 'Устройство добавлено' : 'Готово, но с ошибками', result.ok ? 'ok' : 'error');
     } catch (e) { toast(e.message, 'error', 6000); }
@@ -301,7 +311,7 @@
               {/if}
             </div>
             <div class="cells">
-              {#each Array.from({ length: Math.min(32, Math.max(0, f.cells || 0)) }, (_, i) => i + 1) as i}
+              {#each Array.from({ length: cellCount }, (_, i) => i + 1) as i}
                 <div class="cell">
                   <span class="mini">Cell {i}</span>
                   <input class="input sm mono" value={f.topics['cell' + i] || defTopic('cell' + i)} oninput={(e) => (f.topics['cell' + i] = e.currentTarget.value)} />
@@ -309,7 +319,7 @@
                 </div>
               {/each}
             </div>
-            <div class="faint small">Создаются графики каждой ячейки, общее напряжение и ток, и сводная карточка <b>{f.cells}cells_in_1graph</b>: на ней общее напряжение, а при открытии все ячейки на одном графике.</div>
+            <div class="faint small">Создаются графики каждой ячейки, общее напряжение и ток, и сводная карточка <b>{cellCount}cells_in_1graph</b>: на ней общее напряжение, а при открытии все ячейки на одном графике.</div>
             <div class="vals">{#each BMS as d}{@render valueRow(d)}{/each}</div>
           {/if}
         </section>

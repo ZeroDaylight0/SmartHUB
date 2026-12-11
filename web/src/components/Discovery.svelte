@@ -15,16 +15,21 @@
   let liveFound = $state(0);
 
   async function load() {
-    const r = await api.get('/api/discovery');
-    devices = r.devices || [];
-    scanning = r.scanning;
+    try {
+      const r = await api.get('/api/discovery');
+      devices = r.devices || [];
+      scanning = r.scanning;
+    } catch (e) { toast(e.message, 'error'); }
   }
 
   async function scan() {
     liveFound = 0;
     progress = { done: 0, total: 0 };
-    const r = await api.post('/api/discovery/scan');
-    if (r.started) scanning = true;
+    try {
+      const r = await api.post('/api/discovery/scan');
+      scanning = true; // already running counts too: the progress keeps coming
+      if (!r.started) toast('Сканирование уже идёт', 'info');
+    } catch (e) { toast(e.message, 'error'); }
   }
 
   const lists = $derived.by(() => {
@@ -46,15 +51,24 @@
   function cleanName(n) { return (n || '').replace(/\s*-\s*(Main Menu|Tasmota|ESPHome).*$/i, '').trim(); }
 
   async function hide(d, v) {
-    await api.post(v ? '/api/discovery/hide' : '/api/discovery/unhide', { ips: [d.ip] });
-    d.hidden = v;
-    devices = [...devices];
+    try {
+      await api.post(v ? '/api/discovery/hide' : '/api/discovery/unhide', { ips: [d.ip] });
+      d.hidden = v;
+      devices = [...devices];
+    } catch (e) { toast(e.message, 'error'); }
   }
   async function remove(d) {
-    await api.post('/api/discovery/manual', { ip: d.ip, remove: true });
-    devices = devices.filter((x) => x.ip !== d.ip);
+    try {
+      await api.post('/api/discovery/manual', { ip: d.ip, remove: true });
+      devices = devices.filter((x) => x.ip !== d.ip);
+    } catch (e) { toast(e.message, 'error'); }
   }
+  const webUrl = (d) => {
+    const p = app.config?.discovery?.port;
+    return 'http://' + d.ip + (p && p !== 80 ? ':' + p : '');
+  };
   async function addManual() {
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(manIP.trim())) { toast('Введите IP-адрес вида 192.168.1.40', 'error'); return; }
     try {
       const d = await api.post('/api/discovery/manual', { ip: manIP, name: manName });
       devices = [...devices.filter((x) => x.ip !== d.ip), d];
@@ -136,7 +150,7 @@
               </div>
             </div>
             <div class="acts">
-            <a class="btn sm ghost" href={'http://' + d.ip} target="_blank" rel="noreferrer" title="Открыть веб-интерфейс"><Icon name="external" size={14} /></a>
+            <a class="btn sm ghost" href={webUrl(d)} target="_blank" rel="noreferrer" title="Открыть веб-интерфейс"><Icon name="external" size={14} /></a>
             {#if tab !== 'hidden'}
               <button class="btn sm" class:primary={!d.known} onclick={() => addToWizard(d)}>
                 <Icon name="plus" size={14} /> {d.known ? 'Добавить значения' : 'Добавить'}
