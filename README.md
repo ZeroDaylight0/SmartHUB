@@ -126,7 +126,9 @@ The full SmartHub on your phone, no PC needed. The app carries the same engine a
 
 The phone has to be in the same network as openHAB, Node-RED and the broker, just like the PC.
 
-The PC version can also be opened from a phone browser: turn on **Phone access** in Settings. It has no password, so use it only in a network you trust.
+The PC version can also be opened from a phone browser: turn on **Phone access** in Settings and set a password there. Other devices have to log in with it; the PC itself never asks. Without a password, access from other devices stays closed.
+
+SmartHub only answers its own page: other web sites open in your browser cannot send it commands, and the openHAB token and MQTT password are never sent to the page.
 
 ## Live demo
 

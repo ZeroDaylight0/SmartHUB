@@ -12,6 +12,11 @@
   let persistence = $state(null);
   let nr = $state(null);
   let saving = $state(false);
+  // password for other devices: typed here, stored on the PC only as a hash
+  let newPassword = $state('');
+  let hasPassword = $state(!!app.hasPassword);
+  let hostsText = $state((c.access?.hosts || []).join(', '));
+  const MASK = '••••••••';
 
   // listening on 0.0.0.0 lets phones in the same network open SmartHub
   const port = () => (c.listen.match(/:(\d+)$/) || [, '8787'])[1];
@@ -24,8 +29,10 @@
   const inApp = typeof window !== 'undefined' && !!window.SmartHubApp;
 
   // the same smarthub.config.json works on the PC and on the phone
-  function exportConfig() {
-    const text = JSON.stringify(app.config, null, 2);
+  async function exportConfig() {
+    let full;
+    try { full = await api.get('/api/config/export'); } catch (e) { toast(e.message, 'error'); return; }
+    const text = JSON.stringify(full, null, 2);
     if (inApp && window.SmartHubApp.saveFile) { // a WebView cannot download blobs: the app saves the file
       const where = window.SmartHubApp.saveFile('smarthub.config.json', text);
       if (where) toast(t('Сохранено: ') + where, 'ok', 5000);
@@ -68,10 +75,18 @@
     c.discovery.subnets = subnets.split(/[,\s]+/).map((s) => s.trim().replace(/\.$/, '')).filter(Boolean);
     c.mqtt.topics = mqTopics.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
     c.mqtt.port = +c.mqtt.port; c.discovery.from = +c.discovery.from; c.discovery.to = +c.discovery.to; c.discovery.port = +c.discovery.port;
+    c.access = { ...(c.access || {}), hosts: hostsText.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean) };
+    if (newPassword) {
+      if (newPassword.length < 6) { toast(t('Пароль должен быть не короче 6 символов'), 'error'); saving = false; return; }
+      c.access.password = newPassword;
+    }
     c.services = c.services.filter((s) => s.name && s.url).map((s) => ({ ...s, id: s.id || s.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'svc' + Math.random().toString(36).slice(2, 6) }));
     try {
       await api.put('/api/config', c);
       await loadConfig();
+      if (newPassword) { newPassword = ''; toast(t('Пароль сохранён: другие устройства войдут заново'), 'ok', 5000); }
+      hasPassword = !!app.hasPassword;
+      c = JSON.parse(JSON.stringify(app.config));
       toast(t('Настройки сохранены'), 'ok');
       check();
     } catch (e) { toast(e.message, 'error'); }
@@ -103,7 +118,8 @@
         <div class="sh"><Icon name="home" /> openHAB <span class="dot {app.openhab ? 'ok' : 'err'}"></span></div>
         <div><span class="label">{t('Адрес')}</span><input class="input mono" bind:value={c.openhab.url} /></div>
         <div><span class="label">{t('API-токен')}</span>
-          <div class="row"><input class="input mono" type={showToken ? 'text' : 'password'} bind:value={c.openhab.token} />
+          <div class="row"><input class="input mono" type={showToken && c.openhab.token !== MASK ? 'text' : 'password'} bind:value={c.openhab.token}
+            title={c.openhab.token === MASK ? t('Токен сохранён и не показывается. Сотрите и вставьте новый, чтобы заменить.') : ''} />
             <button class="btn icon" onclick={() => (showToken = !showToken)}><Icon name={showToken ? 'eyeOff' : 'eye'} /></button></div>
         </div>
         <div class="g2">
@@ -146,7 +162,8 @@
           <div><span class="label">{t('Брокер')}</span><input class="input mono" bind:value={c.mqtt.host} /></div>
           <div><span class="label">{t('Порт')}</span><input class="input mono" type="number" bind:value={c.mqtt.port} /></div>
           <div><span class="label">{t('Логин')}</span><input class="input" bind:value={c.mqtt.user} /></div>
-          <div><span class="label">{t('Пароль')}</span><input class="input" type="password" bind:value={c.mqtt.password} /></div>
+          <div><span class="label">{t('Пароль')}</span><input class="input" type="password" bind:value={c.mqtt.password}
+            title={c.mqtt.password === MASK ? t('Пароль сохранён и не показывается. Сотрите и введите новый, чтобы заменить.') : ''} /></div>
         </div>
         <div><span class="label">{t('Подписаться только на (через запятую, пусто = на все топики)')}</span>
           <input class="input mono" placeholder="tele/#, stat/#, esphome/#" bind:value={mqTopics} /></div>
@@ -184,10 +201,21 @@
         <label class="check"><input type="checkbox" checked={phone} onchange={(e) => setPhone(e.currentTarget.checked)} /> {t('Доступ с телефона: открыть SmartHub для устройств в локальной сети (вступит в силу после перезапуска)')}</label>
         {#if phone}
           <div class="info">
-            {#if app.lan.length}{t('В приложении SmartHub на телефоне введите адрес:')} {#each app.lan as a}<span class="badge mono">{a}</span>{/each}
+            {#if app.lan.length}{t('В браузере телефона откройте:')} {#each app.lan as a}<span class="badge mono">{a}</span>{/each}
             {:else}{t('Адрес появится здесь после перезапуска SmartHub.')}{/if}
-            <span class="faint">{t('Пароля нет, поэтому включайте только в домашней сети.')}</span>
           </div>
+          <div class="g2">
+            <div><span class="label">{t('Пароль для входа с других устройств')} {#if hasPassword}<span class="badge ok">{t('задан')}</span>{:else}<span class="badge err">{t('не задан')}</span>{/if}</span>
+              <input class="input" type="password" autocomplete="new-password" placeholder={hasPassword ? t('новый пароль, чтобы сменить') : t('не короче 6 символов')} bind:value={newPassword} />
+            </div>
+            <div><span class="label">{t('Дополнительные имена компьютера (необязательно)')}</span>
+              <input class="input mono" placeholder="smarthub.home" bind:value={hostsText} />
+            </div>
+          </div>
+          {#if !hasPassword}<div class="info bad">{t('Пока пароль не задан, вход с других устройств закрыт. Этот компьютер пароль не спрашивает.')}</div>{/if}
+          {#if hasPassword}<button class="btn sm danger" style="align-self:flex-start" onclick={async () => {
+              try { await api.put('/api/config', { ...c, access: { ...(c.access || {}), clearPassword: true } }); await loadConfig(); hasPassword = false; toast(t('Пароль удалён, вход с других устройств закрыт'), 'ok'); }
+              catch (e) { toast(e.message, 'error'); } }}><Icon name="trash" size={14} /> {t('Удалить пароль')}</button>{/if}
         {/if}
         <label class="check"><input type="checkbox" bind:checked={c.openInBrowser} /> {t('Открывать SmartHub в браузере, а не в своём окне (вступит в силу после перезапуска)')}</label>
         {/if}

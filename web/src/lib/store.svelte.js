@@ -10,7 +10,10 @@ export const app = $state({
   mqtt: false,
   openhab: false,
   rate: 0,
-  backend: true, // the SmartHub program itself answers
+  backend: true,
+  hasPassword: false,
+  local: true, // opened on this PC (no password needed)
+  needLogin: false, // the SmartHub program itself answers
   wizardPrefill: null,
   toasts: [],
 });
@@ -50,6 +53,8 @@ export async function loadConfig() {
   app.proxies = r.proxies;
   app.version = r.version;
   app.lan = r.lan || [];
+  app.hasPassword = !!r.hasPassword;
+  app.local = r.local !== false;
 }
 
 export async function loadTopics() {

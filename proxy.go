@@ -90,7 +90,7 @@ func startServiceProxies() {
 					`<div>Сервис ` + html.EscapeString(s.Name) + ` недоступен: ` + html.EscapeString(err.Error()) + `</div></body>`))
 			},
 		}
-		srv := &http.Server{Handler: rp}
+		srv := &http.Server{Handler: proxyGuard(rp)}
 		proxySrv = append(proxySrv, srv)
 		proxyPorts[s.ID] = port
 		go srv.Serve(ln)

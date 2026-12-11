@@ -51,6 +51,56 @@ type Config struct {
 	} `json:"discovery"`
 
 	Services []Service `json:"services"`
+
+	// Access from other devices in the network ("phone access").
+	Access struct {
+		PasswordHash string   `json:"passwordHash,omitempty"` // pbkdf2, never sent to the page
+		Hosts        []string `json:"hosts,omitempty"`        // extra names SmartHub may be opened by, e.g. smarthub.home
+
+		// only in requests from the settings page, never stored
+		Password      string `json:"password,omitempty"`
+		ClearPassword bool   `json:"clearPassword,omitempty"`
+	} `json:"access"`
+}
+
+// public is the config as the page sees it: stored secrets are replaced by a mask.
+func (c Config) public() Config {
+	if c.OpenHAB.Token != "" {
+		c.OpenHAB.Token = secretMask
+	}
+	if c.MQTT.Password != "" {
+		c.MQTT.Password = secretMask
+	}
+	c.Access.PasswordHash = ""
+	c.Access.Password = ""
+	c.Access.ClearPassword = false
+	return c
+}
+
+// mergeSecrets fills in what the page could not know: masked secrets keep their
+// stored value, and the password is hashed (or cleared) on request.
+// It reports whether the access password changed.
+func (c *Config) mergeSecrets(old Config) bool {
+	if c.OpenHAB.Token == secretMask {
+		c.OpenHAB.Token = old.OpenHAB.Token
+	}
+	if c.MQTT.Password == secretMask {
+		c.MQTT.Password = old.MQTT.Password
+	}
+	changed := false
+	switch {
+	case c.Access.ClearPassword:
+		c.Access.PasswordHash = ""
+		changed = old.Access.PasswordHash != ""
+	case c.Access.Password != "":
+		c.Access.PasswordHash = hashPassword(c.Access.Password)
+		changed = true
+	default:
+		c.Access.PasswordHash = old.Access.PasswordHash
+	}
+	c.Access.Password = ""
+	c.Access.ClearPassword = false
+	return changed
 }
 
 func defaultConfig() *Config {

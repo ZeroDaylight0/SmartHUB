@@ -8,6 +8,8 @@
   import Wizard from './components/Wizard.svelte';
   import Settings from './components/Settings.svelte';
   import Toasts from './components/Toasts.svelte';
+  import Login from './components/Login.svelte';
+  import { api } from './lib/api.js';
   import { view } from './lib/view.svelte.js';
   import { theme, nextTheme } from './lib/theme.svelte.js';
   import { t, lang, setLang } from './lib/i18n.js';
@@ -78,24 +80,45 @@
     localStorage.setItem('sh.nav', navMin ? 'min' : 'full');
   }
 
-  onMount(async () => {
+  // another device in the network: ask for the password first
+  let login = $state(null); // null = not needed, else { hasPassword }
+  async function needLogin() {
+    if (DEMO) return false;
     try {
+      const w = await api.get('/api/whoami');
+      if (w.ok) { login = null; return false; }
+      login = { hasPassword: w.hasPassword };
+      return true;
+    } catch { return false; }
+  }
+
+  let events = false;
+  async function start() {
+    error = '';
+    try {
+      if (await needLogin()) return;
       await loadConfig();
-      connectEvents();
+      if (!events) { connectEvents(); events = true; }
       const h = decodeURIComponent(location.hash.slice(1));
       if (h) go(h);
       ready = true;
-      window.addEventListener('hashchange', () => go(decodeURIComponent(location.hash.slice(1))));
-      // Alt + 1…4 switch the main screens, Alt + 0 opens the settings
-      window.addEventListener('keydown', (e) => {
-        if (!e.altKey || e.ctrlKey || e.metaKey) return;
-        const n = parseInt(e.key, 10);
-        if (n >= 1 && n <= main.length) { e.preventDefault(); go(main[n - 1].id); }
-        else if (n === 0) { e.preventDefault(); go('settings'); }
-      });
     } catch (e) {
       error = e.message;
     }
+  }
+
+  onMount(() => {
+    start();
+    window.addEventListener('hashchange', () => ready && go(decodeURIComponent(location.hash.slice(1))));
+    // Alt + 1…4 switch the main screens, Alt + 0 opens the settings
+    window.addEventListener('keydown', (e) => {
+      if (!ready || !e.altKey || e.ctrlKey || e.metaKey) return;
+      const n = parseInt(e.key, 10);
+      if (n >= 1 && n <= main.length) { e.preventDefault(); go(main[n - 1].id); }
+      else if (n === 0) { e.preventDefault(); go('settings'); }
+    });
+    // the session ran out or the password was changed on the PC
+    window.addEventListener('smarthub-login', () => needLogin());
   });
 </script>
 
@@ -189,6 +212,9 @@
   </main>
 </div>
 <Toasts />
+{#if login}
+  <Login hasPassword={login.hasPassword} onok={() => { login = null; start(); }} />
+{/if}
 {#if zoomFlash}
   <div class="zoomflash mono">{view.zoom}%</div>
 {/if}
