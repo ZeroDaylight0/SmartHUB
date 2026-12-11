@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -138,7 +139,7 @@ func ohStream(ctx context.Context, fn func(item, state string)) error {
 		req.Header.Set("Authorization", "Bearer "+c.OpenHAB.Token)
 	}
 	req.Header.Set("Accept", "text/event-stream")
-	resp, err := (&http.Client{}).Do(req)
+	resp, err := sseClient.Do(req)
 	if err != nil {
 		return err
 	}
@@ -148,9 +149,42 @@ func ohStream(ctx context.Context, fn func(item, state string)) error {
 	}
 	ohOnline.Store(true)
 	events.publish("oh", true)
+
+	// Watchdog: a server that hangs (or a network that silently drops the
+	// connection) would leave this stream waiting forever with stale values on
+	// screen. After a quiet spell, ask openHAB directly; if it does not answer,
+	// drop the stream and reconnect.
+	var lastData atomic.Int64
+	lastData.Store(time.Now().UnixNano())
+	stale := make(chan struct{})
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	defer stopWatch()
+	go func() {
+		t := time.NewTicker(ohIdleCheck)
+		defer t.Stop()
+		for {
+			select {
+			case <-watchCtx.Done():
+				return
+			case <-t.C:
+				if time.Since(time.Unix(0, lastData.Load())) < ohIdleAfter {
+					continue
+				}
+				if ohPing(watchCtx) == nil {
+					lastData.Store(time.Now().UnixNano()) // just quiet, the server is fine
+					continue
+				}
+				close(stale)
+				resp.Body.Close() // unblocks the reader below
+				return
+			}
+		}
+	}()
+
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 64*1024), 4<<20)
 	for sc.Scan() {
+		lastData.Store(time.Now().UnixNano())
 		line := sc.Text()
 		if !strings.HasPrefix(line, "data:") {
 			continue
@@ -172,10 +206,52 @@ func ohStream(ctx context.Context, fn func(item, state string)) error {
 		_ = json.Unmarshal([]byte(ev.Payload), &p)
 		fn(parts[2], p.Value)
 	}
+	select {
+	case <-stale:
+		return fmt.Errorf("openHAB не отвечает %s, переподключаюсь", ohIdleAfter)
+	default:
+	}
 	if err := sc.Err(); err != nil {
 		return err
 	}
 	return io.EOF
+}
+
+// how long the event stream may stay silent before openHAB is checked
+var (
+	ohIdleAfter = 90 * time.Second
+	ohIdleCheck = 15 * time.Second
+)
+
+// sseClient has no overall timeout (the stream is endless) but does not wait
+// forever for a server that accepted the connection and never answers.
+var sseClient = &http.Client{Transport: &http.Transport{
+	Proxy:                 http.ProxyFromEnvironment,
+	DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+	ResponseHeaderTimeout: 20 * time.Second,
+}}
+
+// ohPing checks that openHAB answers at all.
+func ohPing(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	c := getCfg()
+	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(c.OpenHAB.URL, "/")+"/rest/", nil)
+	if err != nil {
+		return err
+	}
+	if c.OpenHAB.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.OpenHAB.Token)
+	}
+	resp, err := httpc.Do(req)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	if resp.StatusCode >= 500 {
+		return fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return nil
 }
 
 // ---------- dashboard ----------
