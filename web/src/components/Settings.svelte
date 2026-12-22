@@ -6,7 +6,7 @@
   import { t } from '../lib/i18n.js';
 
   let c = $state(JSON.parse(JSON.stringify(app.config)));
-  let subnets = $state(c.discovery.subnets.join(', '));
+  let subnets = $state((c.discovery.subnets || []).join(', '));
   let mqTopics = $state((c.mqtt.topics || []).join(', '));
   let showToken = $state(false);
   let persistence = $state(null);
@@ -63,7 +63,9 @@
       await api.put('/api/config', next);
       await loadConfig();
       c = JSON.parse(JSON.stringify(app.config));
-      subnets = c.discovery.subnets.join(', ');
+      subnets = (c.discovery.subnets || []).join(', ');
+      mqTopics = (c.mqtt.topics || []).join(', ');
+      hostsText = (c.access?.hosts || []).join(', ');
       phone = /^(0\.0\.0\.0|\[::\]|):/.test(c.listen);
       toast(t('Настройки загружены из ') + f.name, 'ok');
       check();
@@ -141,14 +143,15 @@
         <div class="g2">
           <div><span class="label">{t('Поток по умолчанию')}</span>
             <select class="input" bind:value={c.nodered.flowId}>
-              {#if c.nodered.flowId}<option value={c.nodered.flowId}>{c.nodered.flowId}</option>{:else}<option value="">{t('не выбран')}</option>{/if}
+              <option value="">{t('не выбран')}</option>
+              {#if c.nodered.flowId && !nr?.flows?.some((f) => f.id === c.nodered.flowId)}<option value={c.nodered.flowId}>{c.nodered.flowId}</option>{/if}
               {#each nr?.flows || [] as f}<option value={f.id}>{f.label} ({f.id})</option>{/each}
             </select>
           </div>
           <div><span class="label">{t('MQTT-брокер в Node-RED')}</span>
             <select class="input" bind:value={c.nodered.brokerId}>
               <option value="">{t('Найти автоматически')}</option>
-              {#if c.nodered.brokerId}<option value={c.nodered.brokerId}>{c.nodered.brokerId}</option>{/if}
+              {#if c.nodered.brokerId && !nr?.brokers?.some((b) => b.id === c.nodered.brokerId)}<option value={c.nodered.brokerId}>{c.nodered.brokerId}</option>{/if}
               {#each nr?.brokers || [] as b}<option value={b.id}>{b.name || b.broker} ({b.id})</option>{/each}
             </select>
           </div>

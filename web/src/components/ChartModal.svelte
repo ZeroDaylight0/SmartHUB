@@ -99,6 +99,7 @@
 
   function draw(data) {
     plot?.destroy();
+    if (!box) return; // closed while the data was loading
     const w = box.clientWidth, h = box.clientHeight;
     const ct = chartTheme();
     const axis = { stroke: ct.axis, grid: { stroke: ct.grid, width: 1 }, ticks: { stroke: ct.grid }, font: '11px Onest Variable, system-ui' };

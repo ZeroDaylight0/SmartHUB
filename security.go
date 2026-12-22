@@ -249,6 +249,17 @@ func guard(next http.Handler) http.Handler {
 	})
 }
 
+// foreignOrigin: the request was made by a page from another host. Without this
+// any web site open in the browser could use the tabs' ports to change Node-RED.
+func foreignOrigin(r *http.Request) bool {
+	o := r.Header.Get("Origin")
+	if o == "" || o == "null" { // "null" also comes from the service's own strict pages
+		return r.Header.Get("Sec-Fetch-Site") == "cross-site"
+	}
+	u, err := url.Parse(o)
+	return err != nil || !strings.EqualFold(u.Host, r.Host)
+}
+
 // proxyGuard protects the service tabs (openHAB, Node-RED…): only this PC or a
 // device that logged in to SmartHub may use them.
 func proxyGuard(next http.Handler) http.Handler {
@@ -257,6 +268,10 @@ func proxyGuard(next http.Handler) http.Handler {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusUnauthorized)
 			w.Write([]byte("SmartHub: сначала войдите в SmartHub с этого устройства."))
+			return
+		}
+		if (isWrite(r) || r.Header.Get("Upgrade") != "") && foreignOrigin(r) {
+			http.Error(w, "SmartHub: запрос с чужого сайта отклонён.", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)

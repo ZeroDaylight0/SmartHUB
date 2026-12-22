@@ -52,18 +52,25 @@ func startServiceProxies() {
 			log.Printf("proxy %s: %v", s.Name, err)
 			continue
 		}
-		local := "http://" + ln.Addr().String()
+		origin := target.Scheme + "://" + target.Host
 		rp := &httputil.ReverseProxy{
 			Rewrite: func(pr *httputil.ProxyRequest) {
 				pr.SetURL(target)
 				pr.Out.Host = target.Host
-				// services check Origin/Referer against their own address
-				if o := pr.In.Header.Get("Origin"); o != "" {
-					pr.Out.Header.Set("Origin", target.Scheme+"://"+target.Host)
+				// The address this tab was opened by: with phone access on, the
+				// listener's own address is 0.0.0.0 and useless to a browser.
+				local := "http://" + pr.In.Host
+				pr.Out = pr.Out.WithContext(context.WithValue(pr.Out.Context(), localKey{}, local))
+				// Services check Origin/Referer against their own address. Only the
+				// tab's own requests are translated: one from a foreign site keeps
+				// its Origin, so the service can still turn it away.
+				if strings.EqualFold(pr.In.Header.Get("Origin"), local) {
+					pr.Out.Header.Set("Origin", origin)
 				}
-				if ref := pr.In.Header.Get("Referer"); ref != "" {
-					pr.Out.Header.Set("Referer", strings.Replace(ref, local, target.Scheme+"://"+target.Host, 1))
+				if ref := pr.In.Header.Get("Referer"); ref == local || strings.HasPrefix(ref, local+"/") {
+					pr.Out.Header.Set("Referer", origin+strings.TrimPrefix(ref, local))
 				}
+				dropSessionCookie(pr.Out)
 			},
 			FlushInterval: 100 * time.Millisecond, // event streams
 			ModifyResponse: func(resp *http.Response) error {
@@ -79,7 +86,10 @@ func startServiceProxies() {
 					h.Set("Content-Security-Policy", strings.Join(keep, ";"))
 				}
 				if loc := h.Get("Location"); loc != "" {
-					h.Set("Location", strings.Replace(loc, target.Scheme+"://"+target.Host, local, 1))
+					local, _ := resp.Request.Context().Value(localKey{}).(string)
+					if rest, ok := strings.CutPrefix(loc, origin); ok && local != "" && (rest == "" || strings.ContainsAny(rest[:1], "/?#")) {
+						h.Set("Location", local+rest)
+					}
 				}
 				return nil
 			},
@@ -97,11 +107,36 @@ func startServiceProxies() {
 	}
 }
 
+type localKey struct{} // context key: how the browser addresses the proxy
+
+// dropSessionCookie keeps the SmartHub login away from the services: browsers
+// send a cookie to every port of a host.
+func dropSessionCookie(r *http.Request) {
+	if _, err := r.Cookie(sessionCookie); err != nil {
+		return
+	}
+	var keep []string
+	for _, line := range r.Header.Values("Cookie") {
+		for _, p := range strings.Split(line, ";") {
+			p = strings.TrimSpace(p)
+			if name, _, _ := strings.Cut(p, "="); p != "" && strings.TrimSpace(name) != sessionCookie {
+				keep = append(keep, p)
+			}
+		}
+	}
+	r.Header.Del("Cookie")
+	if len(keep) > 0 {
+		r.Header.Set("Cookie", strings.Join(keep, "; "))
+	}
+}
+
 func restartServiceProxies() {
 	proxyMu.Lock()
 	for _, s := range proxySrv {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		s.Shutdown(ctx)
+		if s.Shutdown(ctx) != nil {
+			s.Close() // event streams never end on their own
+		}
 		cancel()
 	}
 	proxySrv = nil

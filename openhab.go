@@ -318,8 +318,14 @@ func collectCards(c comp, width string, out *[]dashCard) {
 		}
 		*out = append(*out, card)
 	}
-	for _, list := range c.Slots {
-		for _, ch := range list {
+	// a fixed slot order, or the cards would change places on every load
+	names := make([]string, 0, len(c.Slots))
+	for n := range c.Slots {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		for _, ch := range c.Slots[n] {
 			collectCards(ch, width, out)
 		}
 	}
@@ -461,6 +467,13 @@ func pruneHistCache() {
 	}
 }
 
+// clearHistCache forgets everything, e.g. when another openHAB server is set.
+func clearHistCache() {
+	histMu.Lock()
+	histCache = map[string]histEntry{}
+	histMu.Unlock()
+}
+
 func fetchHistory(item string, dur time.Duration, points int) ([][2]float64, error) {
 	end := time.Now().UTC()
 	start := end.Add(-dur)
@@ -482,8 +495,8 @@ func fetchHistory(item string, dur time.Duration, points int) ([][2]float64, err
 		if len(s) == 0 {
 			continue
 		}
-		v, err := strconv.ParseFloat(s[0], 64)
-		if err != nil {
+		v, ok := parseNum(s[0])
+		if !ok {
 			switch s[0] {
 			case "ON", "OPEN":
 				v = 1

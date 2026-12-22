@@ -118,19 +118,25 @@
   }
   function cellGuess(i) {
     if (f.cellPath) return f.cellPath.replace('{i}', String(i)).replace('{i0}', String(i - 1));
-    const hit = fields.find((x) => new RegExp(`cell_?0?${i}(_?v(oltage)?)?$`, 'i').test(x.path));
+    const hit = fields.find((x) => new RegExp(`cell(_?0?${i}(_?v(oltage)?)?|_?v(oltage)?_?0?${i})$`, 'i').test(x.path));
     return hit ? hit.path : null;
   }
 
+  // the JSON of one device must not fill in the fields of another
+  let sampleTopic = '';
+  $effect(() => { if (sample && srcTopic !== sampleTopic) { sample = null; sampleFrom = ''; } });
+
   async function loadSample() {
     sample = null; sampleFrom = '';
+    sampleTopic = srcTopic;
     try {
       const d = await api.get('/api/mqtt/topic?t=' + encodeURIComponent(srcTopic));
       if (!d.missing) {
         try { sample = JSON.parse(d.p); sampleFrom = 'MQTT ' + srcTopic; } catch {}
       }
     } catch {}
-    if (!sample && app.wizardPrefill?.sensors) {
+    if (sampleTopic !== srcTopic) { sample = null; return; } // edited while loading
+    if (!sample && app.wizardPrefill?.sensors && app.wizardPrefill.ip === f.ip.trim()) {
       sample = app.wizardPrefill.sensors;
       sampleFrom = t('веб-интерфейс устройства (Status 8)');
     }
@@ -345,7 +351,7 @@
           <button class="btn" onclick={preview} disabled={busy || !f.name || !f.ip || !values.length}>
             <Icon name="eye" /> {t('Предпросмотр')}
           </button>
-          <button class="btn primary" onclick={apply} disabled={busy || !plan}>
+          <button class="btn primary" onclick={apply} disabled={busy || !plan || result?.ok}>
             {#if busy}<Icon name="sync" class="spin" />{:else}<Icon name="zap" />{/if} {t('Создать')}
           </button>
           {#if !plan}<div class="faint small">{t('Сначала посмотрите, что будет создано. Существующие Things, items и блоки не перезаписываются.')}</div>{/if}

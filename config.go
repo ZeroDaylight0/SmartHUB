@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -130,25 +132,66 @@ var (
 
 func cfgPath() string { return filepath.Join(baseDir, "smarthub.config.json") }
 
+// loadConfig always leaves a usable config in place. A file that cannot be parsed
+// is kept as smarthub.config.broken.json, so the next save does not destroy it.
 func loadConfig() error {
+	use := func(c *Config) {
+		cfgMu.Lock()
+		cfg = c
+		cfgMu.Unlock()
+	}
 	c := defaultConfig()
 	b, err := os.ReadFile(cfgPath())
-	if err == nil {
-		if err := json.Unmarshal(b, c); err != nil {
-			return err
-		}
-	} else if !os.IsNotExist(err) {
+	if err != nil && !os.IsNotExist(err) {
+		use(c)
 		return err
 	}
-	cfgMu.Lock()
-	cfg = c
-	cfgMu.Unlock()
+	if err == nil {
+		b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")) // Notepad may save UTF-8 with a BOM
+		if err := json.Unmarshal(b, c); err != nil {
+			use(defaultConfig()) // c may be half filled
+			broken := filepath.Join(baseDir, "smarthub.config.broken.json")
+			if werr := writeFileAtomic(broken, b); werr != nil {
+				return fmt.Errorf("%v; копию сохранить не удалось: %v", err, werr)
+			}
+			return fmt.Errorf("%v; файл сохранён как %s", err, broken)
+		}
+	}
+	use(c)
 	return saveConfig(c)
 }
 
 func saveConfig(c *Config) error {
 	b, _ := json.MarshalIndent(c, "", "  ")
-	return os.WriteFile(cfgPath(), b, 0600)
+	return writeFileAtomic(cfgPath(), b)
+}
+
+var fileMu sync.Mutex
+
+// writeFileAtomic writes to a temporary file first: a crash or a full disk in the
+// middle of a write leaves the old file as it was.
+func writeFileAtomic(path string, b []byte) error {
+	fileMu.Lock()
+	defer fileMu.Unlock()
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp") // mode 0600
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		if err = os.Rename(tmp, path); err != nil { // e.g. an antivirus holds the old file on Windows
+			err = os.WriteFile(path, b, 0600)
+		}
+	}
+	os.Remove(tmp) // already gone after a rename
+	return err
 }
 
 func getCfg() Config {
@@ -174,5 +217,5 @@ func readState(name string, v any) {
 
 func writeState(name string, v any) error {
 	b, _ := json.MarshalIndent(v, "", "  ")
-	return os.WriteFile(filepath.Join(baseDir, name), b, 0600)
+	return writeFileAtomic(filepath.Join(baseDir, name), b)
 }

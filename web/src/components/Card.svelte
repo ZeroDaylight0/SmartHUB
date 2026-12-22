@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { items } from '../lib/store.svelte.js';
+  import { app, items } from '../lib/store.svelte.js';
   import { fmtValue } from '../lib/api.js';
   import { sparkHistory } from '../lib/history.js';
   import Icon from './Icon.svelte';
@@ -46,6 +46,14 @@
   async function load() {
     spark = await sparkHistory(trend);
   }
+
+  // no history yet because openHAB was away: try again as soon as it is back
+  let wasOnline = app.openhab;
+  $effect(() => {
+    const on = app.openhab;
+    if (on && !wasOnline && visible) load();
+    wasOnline = on;
+  });
 
   onMount(() => {
     const io = new IntersectionObserver((e) => {

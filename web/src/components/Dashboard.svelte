@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { api } from '../lib/api.js';
-  import { items, app } from '../lib/store.svelte.js';
+  import { items, app, toast } from '../lib/store.svelte.js';
   import Icon from './Icon.svelte';
   import Card from './Card.svelte';
   import ChartModal from './ChartModal.svelte';
@@ -34,7 +34,8 @@
       for (const k in r.items || {}) items[k] = r.items[k];
       data = r;
     } catch (e) {
-      error = e.message;
+      if (data) toast(e.message, 'error'); // keep the page that is already there
+      else error = e.message;
     }
     loading = false;
   }
@@ -121,10 +122,11 @@
   }
 
   // openHAB came back after a break: fetch the page again, the values may be stale
+  // (or for the first time, if it was away when the dashboard was opened)
   let wasOnline = app.openhab;
   $effect(() => {
     const on = app.openhab;
-    if (on && !wasOnline && data) load();
+    if (on && !wasOnline && (data || error)) load();
     wasOnline = on;
   });
 

@@ -20,7 +20,10 @@ export function sparkHistory(item, range = '24h', points = 90) {
 
 async function flush() {
   timer = null;
-  const keys = [...queue.keys()];
+  // take the whole queue: a flush that starts while this one waits must not ask again
+  const jobs = new Map(queue);
+  queue.clear();
+  const keys = [...jobs.keys()];
   // group by range/points
   const groups = new Map();
   for (const k of keys) {
@@ -41,10 +44,10 @@ async function flush() {
       }
       for (const item of chunk) {
         const key = `${item}|${range}|${points}`;
-        const data = Array.isArray(res[item]) ? res[item] : [];
-        cache.set(key, { at: Date.now(), data });
-        for (const r of queue.get(key) || []) r(data);
-        queue.delete(key);
+        const ok = Array.isArray(res?.[item]);
+        const data = ok ? res[item] : [];
+        if (ok) cache.set(key, { at: Date.now(), data }); // a failure is not worth remembering
+        for (const r of jobs.get(key)) r(data);
       }
     }
   }

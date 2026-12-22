@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { api, timeAgo } from '../lib/api.js';
-  import { app, onDiscovery, toast } from '../lib/store.svelte.js';
+  import { app, onDiscovery, onReconnect, toast } from '../lib/store.svelte.js';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.js';
 
@@ -82,11 +82,13 @@
 
   onMount(() => {
     load();
-    return onDiscovery((m) => {
+    const off = onReconnect(load); // the end of a scan may have been missed
+    const offDisc = onDiscovery((m) => {
       if (m.total) progress = { done: m.done, total: m.total };
       if (m.found) liveFound++;
       if (m.finished) { scanning = false; load(); toast(t('Сканирование завершено: найдено {0}', m.count), 'ok'); }
     });
+    return () => { off(); offDisc(); };
   });
 </script>
 

@@ -203,7 +203,7 @@
       {:else if app.view === 'settings'}<Settings />
       {/if}
 
-      {#each services as s (s.id)}
+      {#each services as s (s.id + '|' + s.url)}
         {#if opened['svc:' + s.id]}
           <iframe class="svc" class:show={app.view === 'svc:' + s.id} src={svcUrl(s)} title={s.name}></iframe>
         {/if}

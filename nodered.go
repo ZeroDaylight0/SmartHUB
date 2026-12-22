@@ -73,7 +73,7 @@ func brokerID() (string, error) {
 	if err := nrDo("GET", "/flows", nil, &all); err != nil {
 		return "", err
 	}
-	var first string
+	var first, ours string
 	for _, n := range all {
 		if n.Type != "mqtt-broker" {
 			continue
@@ -81,14 +81,29 @@ func brokerID() (string, error) {
 		if n.ID == c.NodeRED.BrokerID {
 			return n.ID, nil
 		}
-		if first == "" || strings.Contains(n.Broker, c.MQTT.Host) {
+		if first == "" {
 			first = n.ID
 		}
+		// "192.168.1.1" must not match a broker at "192.168.1.10"
+		if ours == "" && strings.EqualFold(brokerHost(n.Broker), c.MQTT.Host) {
+			ours = n.ID
+		}
+	}
+	if ours != "" {
+		return ours, nil
 	}
 	if first == "" {
 		return "", fmt.Errorf("в Node-RED нет ни одного MQTT-брокера")
 	}
 	return first, nil
+}
+
+// brokerHost: Node-RED keeps either a bare host or a URL such as mqtt://host:1883.
+func brokerHost(s string) string {
+	if u, err := url.Parse(s); err == nil && u.Host != "" {
+		return u.Hostname()
+	}
+	return strings.TrimSpace(s)
 }
 
 const nrFunc = `// SmartHub: splits the device JSON into one topic per value
@@ -105,6 +120,18 @@ return [out];`
 
 func nodeRedAddDevice(req WizardReq) (string, error) {
 	c := getCfg()
+	mapping := omap{}
+	for _, v := range req.Values {
+		if v.JSONPath != "" {
+			mapping = append(mapping, kv{strings.TrimSpace(v.Topic), v.JSONPath})
+		}
+	}
+	if len(mapping) == 0 {
+		return "нечего добавлять: не указаны поля JSON", nil
+	}
+	if strings.TrimSpace(req.NodeRED.SourceTopic) == "" {
+		return "", fmt.Errorf("не указан топик с JSON от устройства")
+	}
 	broker, err := brokerID()
 	if err != nil {
 		return "", err
@@ -113,7 +140,18 @@ func nodeRedAddDevice(req WizardReq) (string, error) {
 	if flowID == "" {
 		return "", fmt.Errorf("не выбран поток Node-RED: выберите его в мастере или в настройках")
 	}
+	comment := "--- " + req.Name + " " + req.IP + " (SmartHub) ---"
 	if flowID == "new" {
+		// a second run must not create the same flow again
+		var all []nrNode
+		if err := nrDo("GET", "/flows", nil, &all); err != nil {
+			return "", err
+		}
+		for _, n := range all {
+			if n.Type == "comment" && n.Name == comment {
+				return "устройство уже есть в потоке " + n.Z + ", пропускаю", nil
+			}
+		}
 		var res struct {
 			ID string `json:"id"`
 		}
@@ -130,10 +168,11 @@ func nodeRedAddDevice(req WizardReq) (string, error) {
 	}
 	var nodes []json.RawMessage
 	if n, ok := flow["nodes"]; ok {
-		_ = json.Unmarshal(n, &nodes)
+		if err := json.Unmarshal(n, &nodes); err != nil { // saving now would wipe the flow
+			return "", fmt.Errorf("поток %s: %v", flowID, err)
+		}
 	}
 	maxY := 0.0
-	comment := "--- " + req.Name + " " + req.IP + " (SmartHub) ---"
 	for _, raw := range nodes {
 		var n struct {
 			Type string  `json:"type"`
@@ -149,15 +188,6 @@ func nodeRedAddDevice(req WizardReq) (string, error) {
 		}
 	}
 
-	mapping := omap{}
-	for _, v := range req.Values {
-		if v.JSONPath != "" {
-			mapping = append(mapping, kv{v.Topic, v.JSONPath})
-		}
-	}
-	if len(mapping) == 0 {
-		return "нечего добавлять: не указаны поля JSON", nil
-	}
 	mj, _ := json.MarshalIndent(mapping, "", "    ")
 	y := maxY + 100
 	if len(nodes) == 0 {
@@ -166,7 +196,7 @@ func nodeRedAddDevice(req WizardReq) (string, error) {
 	idIn, idFn, idOut, idCm := randID()+randID(), randID()+randID(), randID()+randID(), randID()+randID()
 	add := []any{
 		omap{{"id", idCm}, {"type", "comment"}, {"z", flowID}, {"name", comment}, {"info", ""}, {"x", 260}, {"y", y}, {"wires", []any{}}},
-		omap{{"id", idIn}, {"type", "mqtt in"}, {"z", flowID}, {"name", "In " + req.Name}, {"topic", req.NodeRED.SourceTopic},
+		omap{{"id", idIn}, {"type", "mqtt in"}, {"z", flowID}, {"name", "In " + req.Name}, {"topic", strings.TrimSpace(req.NodeRED.SourceTopic)},
 			{"qos", "0"}, {"datatype", "auto-detect"}, {"broker", broker}, {"nl", false}, {"rap", true}, {"rh", 0},
 			{"inputs", 0}, {"x", 200}, {"y", y + 50}, {"wires", []any{[]any{idFn}}}},
 		omap{{"id", idFn}, {"type", "function"}, {"z", flowID}, {"name", "split " + req.Name}, {"func", fmt.Sprintf(nrFunc, mj)},
