@@ -41,7 +41,6 @@ func main() {
 	}
 	if err := loadConfig(); err != nil {
 		log.Printf("config error: %v (using defaults)", err)
-		cfg = defaultConfig()
 	}
 	c := getCfg()
 
@@ -236,8 +235,14 @@ func lanAddrs(listen string) []string {
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
+	b, err := json.Marshal(v)
+	if err != nil { // say so instead of sending an empty 200
+		log.Printf("json: %v", err)
+		writeErr(w, 500, err)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_ = json.NewEncoder(w).Encode(v)
+	_, _ = w.Write(append(b, '\n'))
 }
 
 func writeErr(w http.ResponseWriter, code int, err error) {
@@ -313,12 +318,16 @@ func routes(mux *http.ServeMux) {
 			restartMQTT()
 		}
 		if old.OpenHAB.URL != c.OpenHAB.URL || old.OpenHAB.Token != c.OpenHAB.Token {
+			clearHistCache()
 			restartOHStream()
 		}
 		if pwChanged {
 			sessions.dropAll() // a new password logs every device out
 		}
-		restartServiceProxies()
+		// a restart breaks the live connections of the open service tabs: only when needed
+		if old.Listen != c.Listen || !reflect.DeepEqual(old.Services, c.Services) {
+			restartServiceProxies()
+		}
 		writeJSON(w, map[string]any{"ok": true})
 	})
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {

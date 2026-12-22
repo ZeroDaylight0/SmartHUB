@@ -66,6 +66,11 @@ export async function loadTopics() {
   mqttTick.v++;
 }
 
+const reconnectListeners = new Set();
+/** Run fn when the event stream is back after a break: whatever came meanwhile was missed. */
+export function onReconnect(fn) { reconnectListeners.add(fn); return () => reconnectListeners.delete(fn); }
+
+let hadStream = false;
 export function connectEvents() {
   const es = new EventSource('/api/events');
   es.onmessage = (e) => {
@@ -100,7 +105,23 @@ export function connectEvents() {
   };
   // the backend only reports changes, so after every (re)connect ask for the current state
   const status = () => api.get('/api/status').then((s) => { app.mqtt = s.mqtt; app.openhab = s.openhab; app.backend = true; }).catch(() => {});
-  es.onopen = status;
-  es.onerror = () => { app.mqtt = false; app.openhab = false; app.backend = false; };
+  es.onopen = () => {
+    status();
+    if (hadStream) for (const fn of reconnectListeners) fn();
+    hadStream = true;
+  };
+  es.onerror = () => {
+    app.mqtt = false; app.openhab = false; app.backend = false;
+    // The browser retries a lost connection itself, but gives up for good when the
+    // server answers with an error, e.g. 401 after the session ran out.
+    if (es.readyState === 2) { es.close(); retryEvents(); }
+  };
   status();
+}
+
+function retryEvents() {
+  setTimeout(() => {
+    // a 401 here also brings up the login form
+    api.get('/api/status').then(connectEvents, retryEvents);
+  }, 3000);
 }

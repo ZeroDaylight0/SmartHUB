@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -86,7 +87,7 @@ func probe(ip string, port int) *Device {
 	if port != 80 {
 		base += ":" + strconv.Itoa(port)
 	}
-	conn, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", ip, port), 700*time.Millisecond)
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, strconv.Itoa(port)), 700*time.Millisecond)
 	if err != nil {
 		return nil
 	}
@@ -98,7 +99,7 @@ func probe(ip string, port int) *Device {
 		return d
 	}
 	if m := titleRe.FindStringSubmatch(body); m != nil {
-		d.Title = strings.TrimSpace(m[1])
+		d.Title = strings.TrimSpace(html.UnescapeString(m[1]))
 	}
 	low := strings.ToLower(body)
 	switch {
@@ -153,7 +154,8 @@ func probeTasmota(base string, d *Device) {
 }
 
 // knownDevices maps "249_34" style ids and IPs to openHAB things.
-func knownDevices() map[string]string {
+// ok is false when openHAB did not answer: that says nothing about the devices.
+func knownDevices() (known map[string]string, ok bool) {
 	var things []struct {
 		UID      string `json:"UID"`
 		Label    string `json:"label"`
@@ -163,7 +165,7 @@ func knownDevices() map[string]string {
 	}
 	out := map[string]string{}
 	if ohJSON("GET", "/rest/things", nil, &things) != nil {
-		return out
+		return nil, false
 	}
 	for _, t := range things {
 		out["uid:"+t.UID] = t.UID
@@ -174,7 +176,7 @@ func knownDevices() map[string]string {
 			}
 		}
 	}
-	return out
+	return out, true
 }
 
 func markKnown(d *Device, known map[string]string) {
@@ -274,6 +276,19 @@ func runScan() {
 			ips = append(ips, fmt.Sprintf("%s.%d", s, i))
 		}
 	}
+	// devices added by hand are checked too, wherever they are
+	inScan := map[string]bool{}
+	for _, ip := range ips {
+		inScan[ip] = true
+	}
+	discMu.Lock()
+	discLoad()
+	for ip, d := range disc.Devices {
+		if d.Manual && !inScan[ip] {
+			ips = append(ips, ip)
+		}
+	}
+	discMu.Unlock()
 	total := len(ips)
 	var done atomic.Int32
 	found := map[string]*Device{}
@@ -304,26 +319,36 @@ func runScan() {
 	close(jobs)
 	wg.Wait()
 
-	known := knownDevices()
+	known, ohOK := knownDevices()
 	discMu.Lock()
 	discLoad()
-	for _, d := range disc.Devices {
-		if !d.Manual {
-			d.Online = false
+	mergeScan(found)
+	if ohOK {
+		for _, d := range disc.Devices {
+			markKnown(d, known)
 		}
-	}
-	for ip, d := range found {
-		if old := disc.Devices[ip]; old != nil && old.Manual {
-			d.Manual = true
-		}
-		disc.Devices[ip] = d
-	}
-	for _, d := range disc.Devices {
-		markKnown(d, known)
 	}
 	discSave()
 	discMu.Unlock()
 	events.publish("disc", map[string]any{"finished": true, "count": len(found)})
+}
+
+// mergeScan puts the result of a scan into the list (discMu must be held).
+// The name given to a manual device and what is known about openHAB stays.
+func mergeScan(found map[string]*Device) {
+	for _, d := range disc.Devices {
+		d.Online = false
+	}
+	for ip, d := range found {
+		if old := disc.Devices[ip]; old != nil {
+			d.Manual = old.Manual
+			d.Known, d.ThingUID = old.Known, old.ThingUID
+			if old.Manual && old.Name != "" && old.Name != ip {
+				d.Name = old.Name // may be typed by the user
+			}
+		}
+		disc.Devices[ip] = d
+	}
 }
 
 func handleDiscoveryManual(w http.ResponseWriter, r *http.Request) {
@@ -356,17 +381,20 @@ func handleDiscoveryManual(w http.ResponseWriter, r *http.Request) {
 		d = &Device{IP: req.IP, Kind: "other", Name: req.IP}
 	}
 	d.Manual = true
-	if req.Name != "" {
+	if req.Name = strings.TrimSpace(req.Name); req.Name != "" {
 		d.Name = req.Name
 	}
-	markKnown(d, knownDevices())
+	if known, ok := knownDevices(); ok {
+		markKnown(d, known)
+	}
+	res := *d // d belongs to the list from here on, a scan may change it
 	discMu.Lock()
 	discLoad()
 	disc.Devices[req.IP] = d
 	delete(disc.Hidden, req.IP)
 	discSave()
 	discMu.Unlock()
-	writeJSON(w, d)
+	writeJSON(w, res)
 }
 
 func setHidden(w http.ResponseWriter, r *http.Request, hide bool) {

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -66,7 +67,7 @@ func startMQTT() {
 	opts.SetConnectRetry(true)
 	opts.SetConnectRetryInterval(5 * time.Second)
 	opts.SetMaxReconnectInterval(15 * time.Second)
-	opts.SetOrderMatters(false)
+	opts.SetOrderMatters(true) // otherwise an older value can overwrite a newer one
 	opts.SetOnConnectHandler(func(cl mqtt.Client) {
 		log.Printf("MQTT connected")
 		events.publish("mq", true)
@@ -119,6 +120,7 @@ func client() mqtt.Client {
 func restartMQTT() {
 	if cl := client(); cl != nil {
 		cl.Disconnect(200)
+		events.publish("mq", false) // a requested disconnect is not reported by the client
 	}
 	mqMu.Lock()
 	mqTopics = map[string]*topicState{}
@@ -141,8 +143,12 @@ func init() {
 			select {
 			case <-sec.C:
 				mqMu.Lock()
+				stopped := mqRate > 0 && mqCount == 0
 				mqRate, mqCount = mqCount, 0
 				mqMu.Unlock()
+				if stopped { // no more topic batches to carry the rate
+					events.publish("mqtt", map[string]any{"u": []topicSummary{}, "rate": 0})
+				}
 			case <-tick.C:
 				mqMu.Lock()
 				if len(mqDirty) == 0 {
@@ -185,17 +191,26 @@ func onMessage(_ mqtt.Client, m mqtt.Message) {
 	}
 	st.Prev = st.Payload
 	st.Payload = append([]byte(nil), p...)
-	st.Retained = m.Retained()
+	// Live messages never carry the retain flag, but the broker still keeps the
+	// retained one: it is gone only after an empty message.
+	st.Retained = st.Retained || m.Retained()
 	st.QoS = m.Qos()
 	st.Count++
 	st.Last = now
-	if v, err := strconv.ParseFloat(strings.TrimSpace(string(p)), 64); err == nil {
+	if v, ok := parseNum(strings.TrimSpace(string(p))); ok {
 		st.Hist = append(st.Hist, histPoint{float64(now.UnixMilli()) / 1000, v})
 		if len(st.Hist) > histLen {
 			st.Hist = st.Hist[len(st.Hist)-histLen:]
 		}
 	}
 	mqDirty[t] = struct{}{}
+}
+
+// parseNum reads a finite number. Sensors do send "nan" and "inf", which
+// ParseFloat accepts but JSON cannot carry.
+func parseNum(s string) (float64, bool) {
+	v, err := strconv.ParseFloat(s, 64)
+	return v, err == nil && !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 
 type topicSummary struct {

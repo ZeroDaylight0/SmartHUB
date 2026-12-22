@@ -157,6 +157,15 @@ func buildPlan(req WizardReq) (*wizardPlan, error) {
 	if req.DeviceID == "" {
 		return nil, fmt.Errorf("не удалось составить ID устройства: укажите его вручную")
 	}
+	// found out now, not after half of the device has been created
+	if req.NodeRED.Enabled {
+		if firstNonEmpty(req.NodeRED.FlowID, c.NodeRED.FlowID) == "" {
+			return nil, fmt.Errorf("не выбран поток Node-RED: выберите его в мастере или в настройках")
+		}
+		if strings.TrimSpace(req.NodeRED.SourceTopic) == "" {
+			return nil, fmt.Errorf("не указан топик с JSON от устройства")
+		}
+	}
 	if req.ThingLabel == "" {
 		req.ThingLabel = req.Name + " " + req.IP
 	}
@@ -538,7 +547,8 @@ func appendBlock(page string, block omap) (string, error) {
 
 // bridgeID returns the configured MQTT broker Thing id or finds the only one in openHAB.
 func bridgeID() (string, error) {
-	if id := getCfg().OpenHAB.BridgeID; id != "" {
+	// the full UID, as openHAB shows it, is fine too
+	if id := strings.TrimPrefix(strings.TrimSpace(getCfg().OpenHAB.BridgeID), "mqtt:broker:"); id != "" {
 		return id, nil
 	}
 	var things []struct {

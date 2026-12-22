@@ -134,7 +134,7 @@ SmartHub only answers its own page: other web sites open in your browser cannot 
 
 [zerodaylight0.github.io/SmartHUB](https://zerodaylight0.github.io/SmartHUB/) runs the real interface in the browser with sample data: a small solar setup with an inverter, a charge controller, a LiFePO4 battery and a climate sensor. You can open charts, browse and publish MQTT messages, run a network scan and add a device with the wizard. Nothing is saved or sent anywhere.
 
-> The interface language is Russian for now.
+The demo opens in Russian; switch it to English in the side panel.
 
 ## Building
 

@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import uPlot from 'uplot';
   import { api, timeAgo, copy } from '../lib/api.js';
-  import { app, mqtt, mqttTick, loadTopics, toast } from '../lib/store.svelte.js';
+  import { app, mqtt, mqttTick, loadTopics, onReconnect, toast } from '../lib/store.svelte.js';
   import Icon from './Icon.svelte';
   import { tooltipPlugin } from '../lib/tooltip.js';
   import { theme, chartTheme, seriesColors } from '../lib/theme.svelte.js';
@@ -152,8 +152,9 @@
     loadTopics().then(build).catch((e) => toast(e.message, 'error'));
     const fn = (u) => { if (selected && u.some((x) => x.t === selected)) loadDetail(); };
     mqtt.listeners.add(fn);
+    const off = onReconnect(() => { loadTopics().then(loadDetail).catch(() => {}); });
     const iv = setInterval(() => { if (detail) detail = { ...detail }; }, 5000);
-    return () => { mqtt.listeners.delete(fn); clearInterval(iv); chart?.destroy(); };
+    return () => { off(); mqtt.listeners.delete(fn); clearInterval(iv); chart?.destroy(); };
   });
 
   function parsed(p) {
