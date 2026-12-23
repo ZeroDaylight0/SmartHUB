@@ -235,7 +235,7 @@
   .nav {
     display: flex; flex-direction: column;
     border-right: 1px solid var(--line);
-    background: color-mix(in srgb, var(--bg-sunken) 80%, transparent);
+    background: var(--bg-sunken-a80);
     padding: 12px 10px;
     min-width: 0;
   }
@@ -277,7 +277,7 @@
     position: fixed; left: 50%; top: 50%; z-index: 120; pointer-events: none;
     transform: translate(-50%, -50%);
     padding: 12px 22px; border-radius: 16px; font-size: 26px; font-weight: 600;
-    background: color-mix(in srgb, var(--surface-2) 90%, transparent); color: var(--text);
+    background: var(--surface-2-a90); color: var(--text);
     border: 1px solid var(--line-focus); box-shadow: var(--shadow-pop); backdrop-filter: blur(8px);
     animation: fade-in var(--dur-med) var(--ease-out);
   }
@@ -289,8 +289,8 @@
   .offline {
     position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60;
     display: flex; align-items: center; gap: 9px; padding: 8px 14px; border-radius: 999px;
-    background: color-mix(in srgb, var(--danger-soft) 92%, transparent); color: var(--danger-text);
-    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); box-shadow: var(--shadow-pop);
+    background: var(--danger-soft-a92); color: var(--danger-text);
+    border: 1px solid var(--danger-a45); box-shadow: var(--shadow-pop);
     font-size: 12.5px; backdrop-filter: blur(8px); animation: fade-in var(--dur-med) var(--ease-out);
   }
   .svc { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; visibility: hidden; }

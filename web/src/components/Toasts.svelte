@@ -30,7 +30,7 @@
   .toast.ok { box-shadow: var(--shadow-pop), inset 3px 0 0 var(--success); }
   .toast.error { box-shadow: var(--shadow-pop), inset 3px 0 0 var(--danger); }
   .toast.ok > :global(svg) { color: var(--success); }
-  .toast.error { border-color: color-mix(in srgb, var(--danger) 50%, var(--line-strong)); }
+  .toast.error { border-color: var(--danger-line); }
   .toast.error > :global(svg) { color: var(--danger-text); }
   .toast.info > :global(svg) { color: var(--accent-text); }
 </style>

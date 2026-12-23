@@ -232,7 +232,7 @@
   @media (pointer: coarse) { .kbd { display: none; } }
   .clear:hover { background: var(--surface-hover); color: var(--text); }
   .clear :global(svg) { position: static; }
-  .favb { border-color: var(--accent-soft-line); background: linear-gradient(180deg, var(--accent-soft), transparent 120px), color-mix(in srgb, var(--surface) 88%, transparent); }
+  .favb { border-color: var(--accent-soft-line); background: linear-gradient(180deg, var(--accent-soft), transparent 120px), var(--surface-a88); }
   .bh :global(.favicon) { color: var(--accent-text); }
   .sub .badge { margin-left: 6px; }
   @media (max-width: 760px) {

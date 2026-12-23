@@ -49,6 +49,15 @@
   --kind-tasmota-bg: #10283a; --kind-tasmota: #4cc3e8;
   --kind-esphome-bg: #0f2219; --kind-esphome: #4cc38a;
   --kind-arduino-bg: #2a1f0e; --kind-arduino: #e5a13a;
+
+  /* translucent surfaces, precomputed: Chromium 109 (the last one for Windows 7) has no color-mix() */
+  --surface-a88: rgb(18 16 25 / 0.88);
+  --surface-2-a92: rgb(24 21 31 / 0.92);
+  --surface-2-a90: rgb(24 21 31 / 0.9);
+  --bg-sunken-a80: rgb(14 12 19 / 0.8);
+  --danger-soft-a92: rgb(29 15 20 / 0.92);
+  --danger-a45: rgb(240 71 90 / 0.45);
+  --danger-line: #8e374a;
 }
 
 /* light theme: same structure, paper-white surfaces, deeper accents for contrast */
@@ -87,6 +96,13 @@
   --kind-tasmota-bg: #e1f3fa; --kind-tasmota: #0b78a0;
   --kind-esphome-bg: #e2f4eb; --kind-esphome: #1c9560;
   --kind-arduino-bg: #fbf0dc; --kind-arduino: #a8650c;
+  --surface-a88: rgb(255 255 255 / 0.88);
+  --surface-2-a92: rgb(250 249 253 / 0.92);
+  --surface-2-a90: rgb(250 249 253 / 0.9);
+  --bg-sunken-a80: rgb(238 235 244 / 0.8);
+  --danger-soft-a92: rgb(253 236 238 / 0.92);
+  --danger-a45: rgb(224 54 74 / 0.45);
+  --danger-line: #dc8497;
 }
 :root[data-theme="light"] .dot.ok { box-shadow: none; }
 
@@ -183,7 +199,7 @@ textarea.input { height: auto; padding: 9px 11px; resize: vertical; font-family:
 .badge.gray { background: var(--surface-hover); color: var(--text-muted); }
 
 .panel {
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: var(--surface-a88);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
 }
@@ -260,7 +276,7 @@ textarea.input { height: auto; padding: 9px 11px; resize: vertical; font-family:
   position: absolute; left: 0; top: 0; z-index: 20; pointer-events: none;
   min-width: 96px; max-width: 280px; padding: 8px 11px 9px;
   border-radius: 12px; border: 1px solid var(--line-focus);
-  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
+  background: var(--surface-2-a92);
   backdrop-filter: blur(8px);
   box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(123 76 245 / 0.08);
   opacity: 0; transition: opacity var(--dur-fast);
