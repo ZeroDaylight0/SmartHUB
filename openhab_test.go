@@ -126,7 +126,7 @@ func (f *fakeOH) serve(w http.ResponseWriter, r *http.Request) {
 			if i == 4 {
 				st = "NULL"
 			}
-			data = append(data, map[string]any{"time": float64(1_700_000_000_000 + (9-i)*60_000), "state": st})
+			data = append(data, map[string]any{"time": float64(1_700_000_000_000 + int64(9-i)*60_000), "state": st})
 		}
 		json.NewEncoder(w).Encode(map[string]any{"data": data})
 	default:
