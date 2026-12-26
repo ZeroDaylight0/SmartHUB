@@ -107,6 +107,7 @@ func ohEventLoop() {
 			mu.Unlock()
 		}
 	}()
+	lastErr := ""
 	for {
 		ctx, cancel := context.WithCancel(context.Background())
 		ohStreamMu.Lock()
@@ -118,9 +119,13 @@ func ohEventLoop() {
 			mu.Unlock()
 		})
 		cancel()
-		ohOnline.Store(false)
+		wasOnline := ohOnline.Swap(false)
 		events.publish("oh", false)
-		log.Printf("openHAB events: %v, reconnecting", err)
+		// once per problem, not every 5 seconds: a server may be away for days
+		if wasOnline || err.Error() != lastErr {
+			log.Printf("openHAB events: %v, reconnecting", err)
+			lastErr = err.Error()
+		}
 		select {
 		case <-time.After(5 * time.Second):
 		case <-ohRestart: // settings changed: reconnect at once

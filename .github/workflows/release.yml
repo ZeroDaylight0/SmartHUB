@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: "1.25.x" # with the latest security fixes
 
       - name: Build web UI
         working-directory: web
@@ -75,7 +75,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: "1.25.x" # with the latest security fixes
 
       - name: Build the SmartHub engine for the phone
         run: |
@@ -121,8 +121,39 @@ jobs:
           name: apk
           path: SmartHub*.apk
 
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get sources
+        run: |
+          git clone --depth 1 --branch "${{ github.ref_name }}" "https://github.com/${{ github.repository }}.git" src
+          shopt -s dotglob && mv src/* . && rmdir src
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x" # with the latest security fixes
+
+      - name: Build and test the Linux files
+        run: |
+          (cd web && npm ci && npm run build)
+          GOTOOLCHAIN=auto go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          packaging/linux/build.sh
+          packaging/linux/test.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist-linux/*
+
   publish:
-    needs: [exe, apk]
+    needs: [exe, apk, linux]
     if: needs.exe.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
@@ -138,5 +169,12 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: |
             SmartHub.exe
-            SmartHub*.apk
+            SmartHub.apk
+            SmartHub-unsigned.apk
+            SmartHub-linux-*
+            SHA256SUMS-linux.txt
           generate_release_notes: true
+          body: |
+            - **Windows 10/11**: `SmartHub.exe`
+            - **Android 8+**: `SmartHub.apk`
+            - **Linux**, 32 и 64 бита, ПК и ARM: [какой файл выбрать / which file to take](https://github.com/${{ github.repository }}#linux)

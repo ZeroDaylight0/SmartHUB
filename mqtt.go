@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"net"
 	"net/http"
 	"sort"
 	"strconv"
@@ -57,7 +58,7 @@ func randID() string {
 func startMQTT() {
 	c := getCfg()
 	opts := mqtt.NewClientOptions()
-	opts.AddBroker(fmt.Sprintf("tcp://%s:%d", c.MQTT.Host, c.MQTT.Port))
+	opts.AddBroker("tcp://" + net.JoinHostPort(strings.Trim(c.MQTT.Host, "[] "), strconv.Itoa(c.MQTT.Port))) // IPv6 needs brackets
 	opts.SetClientID("smarthub-" + randID())
 	if c.MQTT.User != "" {
 		opts.SetUsername(c.MQTT.User)

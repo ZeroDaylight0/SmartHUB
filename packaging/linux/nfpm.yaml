@@ -1,0 +1,41 @@
+# deb, rpm, Alpine and Arch packages; build.sh fills in the variables
+name: smarthub
+arch: ${PKG_ARCH}
+version: ${VERSION}
+release: 1
+section: utils
+maintainer: ZeroDaylight0 <ZeroDaylight0@users.noreply.github.com>
+description: One fast window for openHAB, Node-RED and MQTT
+homepage: https://github.com/ZeroDaylight0/SmartHUB
+license: MIT
+contents:
+  - src: ${BIN}
+    dst: /usr/bin/smarthub
+    expand: true
+    file_info: { mode: 0755 }
+  - src: packaging/linux/smarthub.desktop
+    dst: /usr/share/applications/smarthub.desktop
+    file_info: { mode: 0644 }
+  - src: docs/logo.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/smarthub.svg
+    file_info: { mode: 0644 }
+  - src: LICENSE
+    dst: /usr/share/licenses/smarthub/LICENSE
+    file_info: { mode: 0644 }
+  - src: packaging/linux/smarthub.service
+    dst: /usr/lib/systemd/system/smarthub.service
+    file_info: { mode: 0644 }
+    packager: deb
+  - src: packaging/linux/smarthub.service
+    dst: /usr/lib/systemd/system/smarthub.service
+    file_info: { mode: 0644 }
+    packager: rpm
+  - src: packaging/linux/smarthub.service
+    dst: /usr/lib/systemd/system/smarthub.service
+    file_info: { mode: 0644 }
+    packager: archlinux
+overrides:
+  deb:
+    recommends: [xdg-utils]
+  rpm:
+    recommends: [xdg-utils]

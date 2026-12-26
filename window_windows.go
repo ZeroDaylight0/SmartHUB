@@ -5,6 +5,7 @@ package main
 import (
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"syscall"
@@ -60,4 +61,34 @@ func darkTitleBar(hwnd uintptr) {
 	set(35, 0x0013090E) // DWMWA_CAPTION_COLOR  #0e0913 (BGR)
 	set(36, 0x00F5EAEE) // DWMWA_TEXT_COLOR     #eeeaf5
 	set(34, 0x00291B1F) // DWMWA_BORDER_COLOR   #1f1b29
+}
+
+// dataDir: SmartHub.exe is portable, its files always live next to it.
+func dataDir(exeDir string) string { return exeDir }
+
+func openBrowser(url string) {
+	candidates := []string{
+		os.Getenv("ProgramFiles(x86)") + `\Microsoft\Edge\Application\msedge.exe`,
+		os.Getenv("ProgramFiles") + `\Microsoft\Edge\Application\msedge.exe`,
+		os.Getenv("ProgramFiles") + `\Google\Chrome\Application\chrome.exe`,
+		os.Getenv("ProgramFiles(x86)") + `\Google\Chrome\Application\chrome.exe`,
+		os.Getenv("LocalAppData") + `\Google\Chrome\Application\chrome.exe`,
+	}
+	profile := filepath.Join(os.Getenv("LocalAppData"), "SmartHub", "browser")
+	for _, p := range candidates {
+		if _, err := os.Stat(p); err == nil {
+			err := exec.Command(p, "--app="+url, "--user-data-dir="+profile,
+				"--window-size=1440,900", "--no-first-run", "--disable-features=Translate").Start()
+			if err == nil {
+				return
+			}
+		}
+	}
+	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}
+
+// browserMode: open the UI in Edge/Chrome and exit once no window is left.
+func browserMode(url string) {
+	openBrowser(url)
+	idleWatchdog()
 }

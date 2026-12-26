@@ -51,5 +51,15 @@ export function timeAgo(ms) {
 }
 
 export async function copy(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* below */ }
+  // the clipboard API only exists on https and localhost, not on http://192.168.…
+  const a = document.createElement('textarea');
+  a.value = text;
+  a.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(a);
+  a.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* not allowed */ }
+  a.remove();
+  return ok;
 }

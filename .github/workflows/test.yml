@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: ["**.go", "go.mod", "go.sum", "web/**", ".github/workflows/test.yml"]
+    paths: ["**.go", "go.mod", "go.sum", "web/**", "packaging/**", ".github/workflows/test.yml"]
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: "1.25.x" # with the latest security fixes
 
       - name: Build web UI
         working-directory: web
@@ -41,5 +41,34 @@ jobs:
       - name: Test
         run: go test -race ./...
 
+      - name: Test (32-bit)
+        run: CGO_ENABLED=0 GOARCH=386 go test ./...
+
       - name: Build for Windows
         run: GOOS=windows go build -o /dev/null .
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get sources
+        run: |
+          git clone --depth 1 --branch "${{ github.head_ref || github.ref_name }}" "https://github.com/${{ github.repository }}.git" src
+          shopt -s dotglob && mv src/* . && rmdir src
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x" # with the latest security fixes
+
+      - name: Build and test the Linux files
+        run: |
+          (cd web && npm ci && npm run build)
+          GOTOOLCHAIN=auto go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          packaging/linux/build.sh
+          packaging/linux/test.sh
