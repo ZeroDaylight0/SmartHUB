@@ -18,3 +18,4 @@ version-old/
 
 # local work reports
 REPORT*.md
+dist-linux/

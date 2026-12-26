@@ -142,6 +142,13 @@ func (s *sessionStore) dropAll() {
 // ---------- request checks ----------
 
 func isLoopback(r *http.Request) bool {
+	// A web server on this machine (nginx, Caddy…) passing on somebody else's
+	// request also connects from 127.0.0.1: that visitor needs the password.
+	for _, h := range []string{"X-Forwarded-For", "X-Real-Ip", "Forwarded"} {
+		if r.Header.Get(h) != "" {
+			return false
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr

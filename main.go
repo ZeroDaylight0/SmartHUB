@@ -10,10 +10,8 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,9 +21,13 @@ import (
 //go:embed all:web/dist
 var webFS embed.FS
 
-var version = "1.3.1"
+var version = "1.4.0"
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "-v") {
+		fmt.Println("SmartHub", version)
+		return
+	}
 	exe, _ := os.Executable()
 	baseDir = filepath.Dir(exe)
 	if strings.Contains(baseDir, "go-build") { // `go run` during development
@@ -33,18 +35,18 @@ func main() {
 	}
 	if d := os.Getenv("SMARTHUB_HOME"); d != "" { // the Android app keeps its data in its own folder
 		baseDir = d
+	} else {
+		baseDir = dataDir(baseDir)
 	}
 	useDNS(os.Getenv("SMARTHUB_DNS"))
-	logFile, err := os.OpenFile(filepath.Join(baseDir, "smarthub.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
-	if err == nil {
-		log.SetOutput(io.MultiWriter(os.Stdout, logFile))
-	}
-	if err := loadConfig(); err != nil {
-		log.Printf("config error: %v (using defaults)", err)
-	}
+	cfgErr := loadConfig()
 	c := getCfg()
 
 	ln, err := net.Listen("tcp", c.Listen)
+	openLog(err == nil)
+	if cfgErr != nil {
+		log.Printf("config error: %v (using defaults)", cfgErr)
+	}
 	if err != nil {
 		// most likely SmartHub is already running: just open its window
 		log.Printf("listen %s: %v, opening existing instance", c.Listen, err)
@@ -79,38 +81,24 @@ func main() {
 	openWindow(url)
 }
 
-// ---------- window ----------
-
-func openBrowser(url string) {
-	if runtime.GOOS != "windows" {
-		_ = exec.Command("xdg-open", url).Start()
+// openLog starts a new log, or adds to the current one when another SmartHub is
+// already running: a second launch must not wipe the log of the first.
+func openLog(fresh bool) {
+	mode := os.O_CREATE | os.O_WRONLY | os.O_APPEND
+	if fresh {
+		mode |= os.O_TRUNC
+	}
+	f, err := os.OpenFile(filepath.Join(baseDir, "smarthub.log"), mode, 0644)
+	if err != nil {
+		log.Printf("no log file: %v", err)
 		return
 	}
-	candidates := []string{
-		os.Getenv("ProgramFiles(x86)") + `\Microsoft\Edge\Application\msedge.exe`,
-		os.Getenv("ProgramFiles") + `\Microsoft\Edge\Application\msedge.exe`,
-		os.Getenv("ProgramFiles") + `\Google\Chrome\Application\chrome.exe`,
-		os.Getenv("ProgramFiles(x86)") + `\Google\Chrome\Application\chrome.exe`,
-		os.Getenv("LocalAppData") + `\Google\Chrome\Application\chrome.exe`,
-	}
-	profile := filepath.Join(os.Getenv("LocalAppData"), "SmartHub", "browser")
-	for _, p := range candidates {
-		if _, err := os.Stat(p); err == nil {
-			err := exec.Command(p, "--app="+url, "--user-data-dir="+profile,
-				"--window-size=1440,900", "--no-first-run", "--disable-features=Translate").Start()
-			if err == nil {
-				return
-			}
-		}
-	}
-	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+	// The file goes first: a Windows program without a console has no stdout, and
+	// MultiWriter stops at the first writer that fails.
+	log.SetOutput(io.MultiWriter(f, os.Stdout))
 }
 
-// browserMode: open the UI in Edge/Chrome and exit once no window is left.
-func browserMode(url string) {
-	openBrowser(url)
-	idleWatchdog()
-}
+// ---------- window ----------
 
 // The app has no console window: it exits on its own a while after the last
 // SmartHub window was closed.

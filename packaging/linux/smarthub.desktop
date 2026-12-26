@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SmartHub
+Comment=openHAB, Node-RED and MQTT in one window
+Comment[ru]=openHAB, Node-RED и MQTT в одном окне
+Exec=smarthub
+Icon=smarthub
+Terminal=false
+Categories=Utility;
+Keywords=openhab;node-red;mqtt;tasmota;
